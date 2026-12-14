@@ -77,20 +77,25 @@ class ConfigStore {
   bool get inspectorVisible => _prefs.getBool(_kInspector) ?? true;
   Future<void> setInspectorVisible(bool v) => _prefs.setBool(_kInspector, v);
 
+  /// Eigene Tastenkürzel als JSON ({aktion: "mod+shift+alt+tastenId"}).
+  String? get shortcuts => _prefs.getString('shortcuts');
+  Future<void> setShortcuts(String v) => _prefs.setString('shortcuts', v);
+
   bool get gridView => _prefs.getBool(_kGrid) ?? false;
   Future<void> setGridView(bool v) => _prefs.setBool(_kGrid, v);
 
   /// Einstellungen der alten App „Paperless Uploader“ (falls vorhanden):
   /// Server, API-Key und Sprache.
   static Future<({String server, String token, String? language})?>
-      readLegacyUploaderConfig() async {
+  readLegacyUploaderConfig() async {
     try {
       final String dir;
       if (Platform.isMacOS) {
         dir =
             '${Platform.environment['HOME']}/Library/Application Support/${AppInfo.legacyConfigDirName}';
       } else if (Platform.isWindows) {
-        dir = '${Platform.environment['APPDATA']}\\${AppInfo.legacyConfigDirName}';
+        dir =
+            '${Platform.environment['APPDATA']}\\${AppInfo.legacyConfigDirName}';
       } else {
         return null;
       }

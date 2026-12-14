@@ -27,8 +27,9 @@ class Metadata {
       tags.values.where((t) => t.isInbox).map((t) => t.id).toList();
 
   static List<T> sorted<T>(Iterable<T> items, String Function(T) name) =>
-      items.toList()
-        ..sort((a, b) => name(a).toLowerCase().compareTo(name(b).toLowerCase()));
+      items.toList()..sort(
+        (a, b) => name(a).toLowerCase().compareTo(name(b).toLowerCase()),
+      );
 
   List<Tag> get tagList => sorted(tags.values, (t) => t.name);
   List<NamedObject> get correspondentList =>
@@ -43,15 +44,14 @@ class Metadata {
     Map<int, NamedObject>? correspondents,
     Map<int, NamedObject>? documentTypes,
     Map<int, NamedObject>? storagePaths,
-  }) =>
-      Metadata(
-        tags: tags ?? this.tags,
-        correspondents: correspondents ?? this.correspondents,
-        documentTypes: documentTypes ?? this.documentTypes,
-        storagePaths: storagePaths ?? this.storagePaths,
-        customFields: customFields,
-        savedViews: savedViews,
-      );
+  }) => Metadata(
+    tags: tags ?? this.tags,
+    correspondents: correspondents ?? this.correspondents,
+    documentTypes: documentTypes ?? this.documentTypes,
+    storagePaths: storagePaths ?? this.storagePaths,
+    customFields: customFields,
+    savedViews: savedViews,
+  );
 }
 
 enum NamedKind {
@@ -122,18 +122,25 @@ class MetadataNotifier extends AsyncNotifier<Metadata> {
     final obj = await _client.createNamed(kind.api, name);
     final m = state.value ?? const Metadata();
     state = AsyncData(switch (kind) {
-      NamedKind.correspondent =>
-        m.copyWith(correspondents: {...m.correspondents, obj.id: obj}),
-      NamedKind.documentType =>
-        m.copyWith(documentTypes: {...m.documentTypes, obj.id: obj}),
-      NamedKind.storagePath =>
-        m.copyWith(storagePaths: {...m.storagePaths, obj.id: obj}),
+      NamedKind.correspondent => m.copyWith(
+        correspondents: {...m.correspondents, obj.id: obj},
+      ),
+      NamedKind.documentType => m.copyWith(
+        documentTypes: {...m.documentTypes, obj.id: obj},
+      ),
+      NamedKind.storagePath => m.copyWith(
+        storagePaths: {...m.storagePaths, obj.id: obj},
+      ),
     });
     return obj;
   }
 
   /// Anlegen ([id] null) oder ändern; danach Stammdaten neu laden.
-  Future<int> saveObject(ObjectKind kind, int? id, Map<String, dynamic> data) async {
+  Future<int> saveObject(
+    ObjectKind kind,
+    int? id,
+    Map<String, dynamic> data,
+  ) async {
     final r = id == null
         ? await _client.createObject(kind.api, data)
         : await _client.updateObject(kind.api, id, data);
@@ -168,19 +175,29 @@ class MetadataNotifier extends AsyncNotifier<Metadata> {
   /// Farbe für neue Tags – aus einer ruhigen Palette, stabil je Name.
   static String _nextColor(String name) {
     const palette = [
-      '#4c8c76', '#5b7fb5', '#b5735b', '#8f6bb0', '#b59a4c',
-      '#4f9aa8', '#b55b7f', '#6b8f4c', '#7a7f8c', '#a86f4f',
+      '#4c8c76',
+      '#5b7fb5',
+      '#b5735b',
+      '#8f6bb0',
+      '#b59a4c',
+      '#4f9aa8',
+      '#b55b7f',
+      '#6b8f4c',
+      '#7a7f8c',
+      '#a86f4f',
     ];
     return palette[name.hashCode.abs() % palette.length];
   }
 }
 
-final metadataProvider =
-    AsyncNotifierProvider<MetadataNotifier, Metadata>(MetadataNotifier.new);
+final metadataProvider = AsyncNotifierProvider<MetadataNotifier, Metadata>(
+  MetadataNotifier.new,
+);
 
 /// Stammdaten ohne Warten – leer, solange sie laden.
 final metaProvider = Provider<Metadata>(
-    (ref) => ref.watch(metadataProvider).value ?? const Metadata());
+  (ref) => ref.watch(metadataProvider).value ?? const Metadata(),
+);
 
 /// Anzahl Dokumente im Posteingang (Abzeichen in der Seitenleiste).
 final inboxCountProvider = FutureProvider<int?>((ref) async {

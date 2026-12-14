@@ -1,6 +1,8 @@
 import 'package:paperless_desk/core/api/document_query.dart';
 import 'package:paperless_desk/core/api/models.dart';
+import 'package:flutter/services.dart';
 import 'package:paperless_desk/core/api/paperless_client.dart';
+import 'package:paperless_desk/core/state/shortcuts.dart';
 import 'package:paperless_desk/core/update/updater.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -153,6 +155,67 @@ void main() {
       final d = Document.fromJson({'id': 1, 'versions': [{'id': 9, 'version_label': ' ', 'is_root': true}]});
       expect(d.versions.single.isRoot, isTrue);
       expect(d.versions.single.label, isNull);
+    });
+  });
+
+  group('Server-Modelle', () {
+    test('Statistik mit Dateitypen', () {
+      final st = Statistics.fromJson({
+        'documents_total': 12,
+        'documents_inbox': 3,
+        'document_file_type_counts': [
+          {'mime_type': 'application/pdf', 'mime_type_count': 11},
+          {'mime_type': 'image/png', 'mime_type_count': 1},
+        ],
+        'current_asn': null,
+      });
+      expect(st.documentsTotal, 12);
+      expect(st.fileTypes.first.count, 11);
+      expect(st.currentAsn, isNull);
+    });
+
+    test('Berechtigungen hin und zurück', () {
+      final p = DocPermissions.fromJson({
+        'owner': 1,
+        'user_can_change': true,
+        'permissions': {
+          'view': {'users': [2], 'groups': []},
+          'change': {'users': [], 'groups': [1]},
+        },
+      });
+      expect(p.viewUsers, [2]);
+      expect(p.changeGroups, [1]);
+      expect(p.toSetPermissions()['view'], {'users': [2], 'groups': []});
+    });
+
+    test('Aufgabe (API v9) und Freigabelink', () {
+      final t = PaperlessTask.fromJson({
+        'id': 2,
+        'task_id': 'abc',
+        'task_file_name': 'x.pdf',
+        'status': 'FAILURE',
+        'result': 'kaputt',
+        'acknowledged': false,
+        'related_document': null,
+      });
+      expect(t.state, TaskState.failure);
+      expect(t.fileName, 'x.pdf');
+      final l = ShareLink.fromJson({'id': 1, 'slug': 'abc', 'expiration': '2000-01-01T00:00:00Z'});
+      expect(l.expired, isTrue);
+      expect(l.fileVersion, 'archive');
+    });
+  });
+
+  group('Tastenkürzel', () {
+    test('Kombination speichern und lesen', () {
+      const c = KeyCombo(LogicalKeyboardKey.keyE, primary: true, shift: true);
+      expect(KeyCombo.decode(c.encode()), c);
+      expect(KeyCombo.decode('kaputt'), isNull);
+    });
+    test('Standardbelegung ohne doppelte Kürzel', () {
+      final d = defaultShortcuts();
+      expect(d.length, ShortcutAction.values.length);
+      expect(d.values.toSet().length, d.length);
     });
   });
 }

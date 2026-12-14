@@ -17,6 +17,7 @@ import 'document_actions.dart';
 import 'document_info.dart';
 import 'filter_bar.dart';
 import 'metadata_editor.dart';
+import 'sharing.dart';
 
 /// Rechte Seite: nichts gewählt → Hinweis, ein Dokument → Vorschau +
 /// Inspektor, mehrere → Massenbearbeitung.
@@ -178,14 +179,17 @@ class _DetailHeader extends ConsumerWidget {
             ),
           ),
           if (inInbox) ...[
-            FilledButton.tonalIcon(
-              onPressed: () => actions.markDone([doc.id]),
-              icon: const Icon(Icons.check, size: 17),
-              label: Text('${s.done}  E'),
-              style: FilledButton.styleFrom(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 8,
+            Tooltip(
+              message: s.doneTooltip,
+              child: FilledButton.tonalIcon(
+                onPressed: () => actions.markDone([doc.id]),
+                icon: const Icon(Icons.inbox_outlined, size: 17),
+                label: Text(s.doneShort),
+                style: FilledButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
                 ),
               ),
             ),
@@ -237,6 +241,22 @@ class _DetailHeader extends ConsumerWidget {
                 leadingIcon: const Icon(Icons.join_inner, size: 17),
                 onPressed: () => showSimilar(ref, doc.id),
                 child: Text(s.similarDocuments),
+              ),
+              const Divider(),
+              MenuItemButton(
+                leadingIcon: const Icon(Icons.link, size: 17),
+                onPressed: () => showShareLinks(context, doc),
+                child: Text(s.shareLinks),
+              ),
+              MenuItemButton(
+                leadingIcon: const Icon(Icons.mail_outline, size: 17),
+                onPressed: () => showEmailDialog(context, [doc]),
+                child: Text(s.sendEmail),
+              ),
+              MenuItemButton(
+                leadingIcon: const Icon(Icons.lock_person_outlined, size: 17),
+                onPressed: () => showPermissionsDialog(context, [doc.id]),
+                child: Text(s.permissions),
               ),
               const Divider(),
               if (doc.isPdfPreview) ...[
@@ -306,7 +326,7 @@ class _DetailHeader extends ConsumerWidget {
           const SizedBox(width: 2),
           ToolButton(
             icon: Icons.view_sidebar_outlined,
-            tooltip: '${s.inspector} (${modKey}I)',
+            tooltip: s.inspector,
             active: layout.inspector,
             onPressed: () =>
                 ref.read(layoutProvider.notifier).toggleInspector(),
@@ -827,6 +847,18 @@ class BulkPanel extends ConsumerWidget {
                   }),
                   const SizedBox(height: 8),
                   action(Icons.merge_type, s.merge, () => actions.merge(docs)),
+                  const SizedBox(height: 8),
+                  action(
+                    Icons.mail_outline,
+                    s.sendEmail,
+                    () => showEmailDialog(context, docs),
+                  ),
+                  const SizedBox(height: 8),
+                  action(
+                    Icons.lock_person_outlined,
+                    s.permissions,
+                    () => showPermissionsDialog(context, ids),
+                  ),
                   const SizedBox(height: 8),
                   action(
                     Icons.rotate_right,

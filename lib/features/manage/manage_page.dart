@@ -553,6 +553,12 @@ class _ViewList extends ConsumerWidget {
                         child: Text(v.name,
                             style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500)),
                       ),
+                      Text(s.showOnDashboard, style: TextStyle(fontSize: 12, color: surfaces.muted)),
+                      Switch(
+                        value: v.showOnDashboard,
+                        onChanged: (on) => _patch(context, ref, v.id, {'show_on_dashboard': on}),
+                      ),
+                      const SizedBox(width: 12),
                       Text(s.showInSidebar, style: TextStyle(fontSize: 12, color: surfaces.muted)),
                       Switch(
                         value: v.showInSidebar,

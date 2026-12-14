@@ -58,8 +58,41 @@ class ManageItem extends SidebarItem {
   int get hashCode => 5;
 }
 
+/// Übersicht mit Kennzahlen und Ansichten.
+class DashboardItem extends SidebarItem {
+  const DashboardItem();
+  @override
+  bool operator ==(Object other) => other is DashboardItem;
+  @override
+  int get hashCode => 6;
+}
+
+/// Hintergrundaufgaben und Server-Protokolle.
+class TasksItem extends SidebarItem {
+  const TasksItem();
+  @override
+  bool operator ==(Object other) => other is TasksItem;
+  @override
+  int get hashCode => 7;
+}
+
+/// Administration (nur Superuser).
+class AdminItem extends SidebarItem {
+  const AdminItem();
+  @override
+  bool operator ==(Object other) => other is AdminItem;
+  @override
+  int get hashCode => 8;
+}
+
 /// Ganzseitige Ansichten ohne Dokumentliste.
-bool isPageItem(SidebarItem i) => i is ChatItem || i is TrashItem || i is ManageItem;
+bool isPageItem(SidebarItem i) =>
+    i is ChatItem ||
+    i is TrashItem ||
+    i is ManageItem ||
+    i is DashboardItem ||
+    i is TasksItem ||
+    i is AdminItem;
 
 enum FilterKind { view, tag, correspondent, documentType, storagePath }
 
@@ -68,7 +101,8 @@ class FilterItem extends SidebarItem {
   final int id;
   const FilterItem(this.kind, this.id);
   @override
-  bool operator ==(Object other) => other is FilterItem && other.kind == kind && other.id == id;
+  bool operator ==(Object other) =>
+      other is FilterItem && other.kind == kind && other.id == id;
   @override
   int get hashCode => Object.hash(kind, id);
 }
@@ -84,8 +118,9 @@ class SidebarNotifier extends Notifier<SidebarItem> {
   }
 }
 
-final sidebarProvider =
-    NotifierProvider<SidebarNotifier, SidebarItem>(SidebarNotifier.new);
+final sidebarProvider = NotifierProvider<SidebarNotifier, SidebarItem>(
+  SidebarNotifier.new,
+);
 
 class SearchNotifier extends Notifier<String> {
   @override
@@ -93,7 +128,9 @@ class SearchNotifier extends Notifier<String> {
   void set(String v) => state = v;
 }
 
-final searchProvider = NotifierProvider<SearchNotifier, String>(SearchNotifier.new);
+final searchProvider = NotifierProvider<SearchNotifier, String>(
+  SearchNotifier.new,
+);
 
 /// Eigene Sortierung (null = Vorgabe der Ansicht).
 class SortNotifier extends Notifier<(SortField, bool)?> {
@@ -106,21 +143,28 @@ class SortNotifier extends Notifier<(SortField, bool)?> {
   void set(SortField f, bool desc) => state = (f, desc);
 }
 
-final sortProvider =
-    NotifierProvider<SortNotifier, (SortField, bool)?>(SortNotifier.new);
+final sortProvider = NotifierProvider<SortNotifier, (SortField, bool)?>(
+  SortNotifier.new,
+);
 
 /// Filterregeln, mit denen eine Ansicht beginnt.
-List<FilterRule> initialRules(SidebarItem item, Metadata meta) => switch (item) {
+List<FilterRule> initialRules(SidebarItem item, Metadata meta) =>
+    switch (item) {
       InboxItem() => const [FilterRule(Rule.inInbox, 'true')],
       FilterItem(kind: FilterKind.view, :final id) =>
         meta.savedViews.where((v) => v.id == id).firstOrNull?.rules ?? const [],
-      FilterItem(kind: FilterKind.tag, :final id) => [FilterRule(Rule.tagsAll, '$id')],
-      FilterItem(kind: FilterKind.correspondent, :final id) =>
-        [FilterRule(Rule.correspondentAny, '$id')],
-      FilterItem(kind: FilterKind.documentType, :final id) =>
-        [FilterRule(Rule.documentTypeAny, '$id')],
-      FilterItem(kind: FilterKind.storagePath, :final id) =>
-        [FilterRule(Rule.storagePathAny, '$id')],
+      FilterItem(kind: FilterKind.tag, :final id) => [
+        FilterRule(Rule.tagsAll, '$id'),
+      ],
+      FilterItem(kind: FilterKind.correspondent, :final id) => [
+        FilterRule(Rule.correspondentAny, '$id'),
+      ],
+      FilterItem(kind: FilterKind.documentType, :final id) => [
+        FilterRule(Rule.documentTypeAny, '$id'),
+      ],
+      FilterItem(kind: FilterKind.storagePath, :final id) => [
+        FilterRule(Rule.storagePathAny, '$id'),
+      ],
       _ => const [],
     };
 
@@ -137,12 +181,16 @@ class FilterRulesNotifier extends Notifier<List<FilterRule>> {
 }
 
 final filterRulesProvider =
-    NotifierProvider<FilterRulesNotifier, List<FilterRule>>(FilterRulesNotifier.new);
+    NotifierProvider<FilterRulesNotifier, List<FilterRule>>(
+      FilterRulesNotifier.new,
+    );
 
 /// Weicht der Filter von der Ansicht ab?
 final filterDirtyProvider = Provider<bool>((ref) {
   final rules = ref.watch(filterRulesProvider);
-  return !rules.sameAs(initialRules(ref.watch(sidebarProvider), ref.read(metaProvider)));
+  return !rules.sameAs(
+    initialRules(ref.watch(sidebarProvider), ref.read(metaProvider)),
+  );
 });
 
 /// Fertige Abfrage für die Liste.
@@ -172,7 +220,11 @@ final queryProvider = Provider<DocumentQuery>((ref) {
     desc = sort.$2;
   }
   return DocumentQuery(
-      baseParams: savedViewParams(rules), search: search, sort: field, descending: desc);
+    baseParams: savedViewParams(rules),
+    search: search,
+    sort: field,
+    descending: desc,
+  );
 });
 
 // ---------------------------------------------------------------------------
@@ -186,14 +238,27 @@ class DocList {
   final int page;
   final bool loadingMore;
 
-  const DocList(this.items, this.total, this.hasMore, this.page,
-      {this.loadingMore = false});
+  const DocList(
+    this.items,
+    this.total,
+    this.hasMore,
+    this.page, {
+    this.loadingMore = false,
+  });
 
-  DocList copyWith({List<Document>? items, int? total, bool? hasMore,
-          int? page, bool? loadingMore}) =>
-      DocList(items ?? this.items, total ?? this.total, hasMore ?? this.hasMore,
-          page ?? this.page,
-          loadingMore: loadingMore ?? this.loadingMore);
+  DocList copyWith({
+    List<Document>? items,
+    int? total,
+    bool? hasMore,
+    int? page,
+    bool? loadingMore,
+  }) => DocList(
+    items ?? this.items,
+    total ?? this.total,
+    hasMore ?? this.hasMore,
+    page ?? this.page,
+    loadingMore: loadingMore ?? this.loadingMore,
+  );
 }
 
 const _pageSize = 50;
@@ -214,16 +279,25 @@ class DocumentListNotifier extends AsyncNotifier<DocList> {
     try {
       final r = await ref
           .read(clientProvider)
-          .documents(ref.read(queryProvider), page: cur.page + 1, pageSize: _pageSize);
+          .documents(
+            ref.read(queryProvider),
+            page: cur.page + 1,
+            pageSize: _pageSize,
+          );
       final now = state.value ?? cur;
       final known = now.items.map((d) => d.id).toSet();
-      state = AsyncData(now.copyWith(
-        items: [...now.items, ...r.results.where((d) => !known.contains(d.id))],
-        total: r.count,
-        hasMore: r.hasMore,
-        page: cur.page + 1,
-        loadingMore: false,
-      ));
+      state = AsyncData(
+        now.copyWith(
+          items: [
+            ...now.items,
+            ...r.results.where((d) => !known.contains(d.id)),
+          ],
+          total: r.count,
+          hasMore: r.hasMore,
+          page: cur.page + 1,
+          loadingMore: false,
+        ),
+      );
     } catch (_) {
       state = AsyncData((state.value ?? cur).copyWith(loadingMore: false));
     }
@@ -238,8 +312,11 @@ class DocumentListNotifier extends AsyncNotifier<DocList> {
       remove({doc.id});
       return;
     }
-    state = AsyncData(cur.copyWith(
-        items: [for (final d in cur.items) d.id == doc.id ? doc : d]));
+    state = AsyncData(
+      cur.copyWith(
+        items: [for (final d in cur.items) d.id == doc.id ? doc : d],
+      ),
+    );
   }
 
   void remove(Set<int> ids) {
@@ -247,13 +324,16 @@ class DocumentListNotifier extends AsyncNotifier<DocList> {
     if (cur == null) return;
     final before = cur.items.length;
     final items = cur.items.where((d) => !ids.contains(d.id)).toList();
-    state = AsyncData(cur.copyWith(
-        items: items, total: cur.total - (before - items.length)));
+    state = AsyncData(
+      cur.copyWith(items: items, total: cur.total - (before - items.length)),
+    );
   }
 }
 
 final documentListProvider =
-    AsyncNotifierProvider<DocumentListNotifier, DocList>(DocumentListNotifier.new);
+    AsyncNotifierProvider<DocumentListNotifier, DocList>(
+      DocumentListNotifier.new,
+    );
 
 // ---------------------------------------------------------------------------
 // Auswahl (wie im Finder: Klick, ⌘/Strg-Klick, Umschalt-Klick)
@@ -333,14 +413,19 @@ class SelectionNotifier extends Notifier<Selection> {
       const [];
 }
 
-final selectionProvider =
-    NotifierProvider<SelectionNotifier, Selection>(SelectionNotifier.new);
+final selectionProvider = NotifierProvider<SelectionNotifier, Selection>(
+  SelectionNotifier.new,
+);
 
 /// Einzelnes Dokument mit vollem Inhalt (für die Detailansicht).
 final documentProvider = FutureProvider.family<Document, int>(
-    (ref, id) => ref.watch(clientProvider).document(id));
+  (ref, id) => ref.watch(clientProvider).document(id),
+);
 
-final suggestionsProvider = FutureProvider.family<Suggestions?, int>((ref, id) async {
+final suggestionsProvider = FutureProvider.family<Suggestions?, int>((
+  ref,
+  id,
+) async {
   try {
     return await ref.watch(clientProvider).suggestions(id);
   } catch (_) {
@@ -349,7 +434,8 @@ final suggestionsProvider = FutureProvider.family<Suggestions?, int>((ref, id) a
 });
 
 final notesProvider = FutureProvider.family<List<Note>, int>(
-    (ref, id) => ref.watch(clientProvider).notes(id));
+  (ref, id) => ref.watch(clientProvider).notes(id),
+);
 
 // ---------------------------------------------------------------------------
 // Ansichts-Einstellungen (Breite der Liste, Inspektor, Raster)
@@ -387,8 +473,9 @@ class LayoutNotifier extends Notifier<LayoutPrefs> {
   }
 }
 
-final layoutProvider =
-    NotifierProvider<LayoutNotifier, LayoutPrefs>(LayoutNotifier.new);
+final layoutProvider = NotifierProvider<LayoutNotifier, LayoutPrefs>(
+  LayoutNotifier.new,
+);
 
 // ---------------------------------------------------------------------------
 // Papierkorb, Verlauf, technische Angaben, Versionen
@@ -408,10 +495,12 @@ final trashProvider = FutureProvider<List<Document>>((ref) async {
 });
 
 final historyProvider = FutureProvider.family<List<HistoryEntry>, int>(
-    (ref, id) => ref.watch(clientProvider).history(id));
+  (ref, id) => ref.watch(clientProvider).history(id),
+);
 
 final docMetadataProvider = FutureProvider.family<DocMetadata, int>(
-    (ref, id) => ref.watch(clientProvider).metadata(id));
+  (ref, id) => ref.watch(clientProvider).metadata(id),
+);
 
 /// In der Vorschau gezeigte Version (null = aktuelle).
 class PreviewVersionNotifier extends Notifier<int?> {
@@ -423,4 +512,6 @@ class PreviewVersionNotifier extends Notifier<int?> {
 }
 
 final previewVersionProvider =
-    NotifierProvider.family<PreviewVersionNotifier, int?, int>(PreviewVersionNotifier.new);
+    NotifierProvider.family<PreviewVersionNotifier, int?, int>(
+      PreviewVersionNotifier.new,
+    );

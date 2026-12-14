@@ -113,6 +113,10 @@ class S {
       'Wähle links ein Dokument – oder zieh Dateien hierher, um sie hochzuladen.',
       'Pick a document on the left – or drop files here to upload them.');
   String get done => _('Erledigt', 'Done');
+  String get doneShort => _('Aus Posteingang', 'Out of inbox');
+  String get doneTooltip => _(
+      'Dokument ist geprüft: entfernt die Posteingangs-Tags',
+      'Document reviewed: removes the inbox tags');
   String get openWithSystem => _('Mit Standard-App öffnen', 'Open with default app');
   String get openInBrowser => _('In Paperless (Browser) öffnen', 'Open in Paperless (browser)');
   String get download => _('Herunterladen', 'Download');
@@ -214,6 +218,20 @@ class S {
   String get scNavigate => _('Nächstes / vorheriges Dokument', 'Next / previous document');
   String get scDone => _('Posteingang: erledigt', 'Inbox: done');
   String get scSelectAll => _('Alle auswählen', 'Select all');
+  String get scSave => _('Änderungen sichern', 'Save changes');
+  String get scNext => _('Nächstes Dokument', 'Next document');
+  String get scPrevious => _('Vorheriges Dokument', 'Previous document');
+  String get scNone => _('–', '–');
+  String get scHint => _(
+      'Eintrag anklicken und neue Tastenkombination drücken. Die Pfeiltasten blättern immer, Entf löscht immer, Esc hebt die Auswahl auf. '
+          'Kürzel ohne ⌘/Strg/Alt wirken nicht, solange du in ein Feld tippst.',
+      'Click an entry and press a new key combination. Arrow keys always browse, Delete always deletes, Esc clears the selection. '
+          'Shortcuts without ⌘/Ctrl/Alt are ignored while you type in a field.');
+  String get scResetAll => _('Alle zurücksetzen', 'Reset all');
+  String get scPress => _('Neue Tastenkombination drücken … (Esc bricht ab)', 'Press the new key combination … (Esc cancels)');
+  String get scRemove => _('Kein Kürzel', 'No shortcut');
+  String scMoved(String combo, String other) =>
+      _('$combo war für „$other“ belegt – dort ist jetzt kein Kürzel.', '$combo was used by “$other” – it now has none.');
   String get about => _('Über', 'About');
   String get aboutText => _('Desktop-Client für Paperless-ngx · von Walfrosch92',
       'Desktop client for Paperless-ngx · by Walfrosch92');
@@ -455,6 +473,99 @@ class S {
   String get noHistory => _('Noch keine Einträge', 'No entries yet');
   String get system => _('System', 'System');
   String get owner => _('Besitzer', 'Owner');
+
+  // Übersicht
+  String get dashboard => _('Übersicht', 'Dashboard');
+  String get statDocuments => _('Dokumente', 'Documents');
+  String get statInbox => _('Im Posteingang', 'In inbox');
+  String get statCharacters => _('Zeichen erkannt', 'Characters');
+  String get statTags => _('Tags', 'Tags');
+  String get statCorrespondents => _('Korrespondenten', 'Correspondents');
+  String get statTypes => _('Dokumenttypen', 'Document types');
+  String get statPaths => _('Speicherpfade', 'Storage paths');
+  String get statNextAsn => _('Nächste ASN', 'Next ASN');
+  String get fileTypes => _('Dateitypen', 'File types');
+  String get otherTypes => _('Andere', 'Other');
+  String get recentlyAdded => _('Zuletzt hinzugefügt', 'Recently added');
+  String get showAll => _('Alle zeigen', 'Show all');
+  String get dashboardViewsHint => _(
+      'Gespeicherte Ansichten erscheinen hier, wenn „Auf der Übersicht zeigen“ aktiv ist (Verwaltung → Ansichten).',
+      'Saved views appear here when “Show on dashboard” is on (Manage → Views).');
+  String get showOnDashboard => _('Auf der Übersicht zeigen', 'Show on dashboard');
+  String get noDocumentsHere => _('Keine Dokumente', 'No documents');
+
+  // Freigabelinks
+  String get shareLinks => _('Freigabelinks …', 'Share links …');
+  String get shareLinksTitle => _('Freigabelinks', 'Share links');
+  String get shareLinksSub => _(
+      'Jeder mit dem Link kann das Dokument ohne Anmeldung herunterladen.',
+      'Anyone with the link can download the document without signing in.');
+  String get noShareLinks => _('Noch keine Freigabelinks', 'No share links yet');
+  String get createLink => _('Link erstellen', 'Create link');
+  String get expiresIn => _('Gültig', 'Valid');
+  String get never => _('unbegrenzt', 'forever');
+  String days(int n) => _(n == 1 ? '1 Tag' : '$n Tage', n == 1 ? '1 day' : '$n days');
+  String get fileArchived => _('Archiv-PDF', 'Archived PDF');
+  String get fileOriginal => _('Original', 'Original');
+  String get linkCopied => _('Link kopiert', 'Link copied');
+  String get copyLink => _('Link kopieren', 'Copy link');
+  String get deleteLink => _('Link löschen', 'Delete link');
+  String get expired => _('abgelaufen', 'expired');
+  String expiresOn(String d) => _('bis $d', 'until $d');
+
+  // E-Mail
+  String get sendEmail => _('Per E-Mail senden …', 'Send by email …');
+  String get emailTitle => _('Per E-Mail senden', 'Send by email');
+  String get emailTo => _('Empfänger', 'Recipients');
+  String get emailToHint => _('mehrere mit Komma trennen', 'separate several with commas');
+  String get emailSubject => _('Betreff', 'Subject');
+  String get emailMessage => _('Nachricht', 'Message');
+  String get emailUseArchive => _('Archiv-PDF statt Original senden', 'Send archived PDF instead of original');
+  String get sendNow => _('Senden', 'Send');
+  String get emailSent => _('E-Mail gesendet', 'Email sent');
+  String get emailServerHint => _(
+      'Paperless verschickt die E-Mail über den auf dem Server eingerichteten Mailserver (PAPERLESS_EMAIL_HOST).',
+      'Paperless sends the email via the mail server configured on the server (PAPERLESS_EMAIL_HOST).');
+
+  // Berechtigungen
+  String get permissions => _('Berechtigungen …', 'Permissions …');
+  String get permissionsTitle => _('Besitzer und Berechtigungen', 'Owner and permissions');
+  String permissionsFor(int n) =>
+      _(n == 1 ? 'für 1 Dokument' : 'für $n Dokumente', n == 1 ? 'for 1 document' : 'for $n documents');
+  String get noOwner => _('Kein Besitzer (für alle sichtbar)', 'No owner (visible to everyone)');
+  String get canView => _('Ansehen', 'View');
+  String get canEdit => _('Bearbeiten', 'Edit');
+  String get users => _('Benutzer', 'Users');
+  String get groups => _('Gruppen', 'Groups');
+  String get permissionsSaved => _('Berechtigungen gespeichert', 'Permissions saved');
+  String get permissionsReplaceHint => _(
+      'Die Rechte ersetzen die bisherigen Rechte aller ausgewählten Dokumente.',
+      'These permissions replace the existing permissions of all selected documents.');
+  String get noUserAccess => _(
+      'Benutzer und Gruppen können nicht gelesen werden – dafür fehlt die Berechtigung.',
+      'Users and groups cannot be read – permission missing.');
+  String get add => _('Hinzufügen', 'Add');
+  String get readOnlyDoc => _('Nur der Besitzer kann die Rechte ändern.', 'Only the owner can change permissions.');
+
+  // Aufgaben und Protokolle
+  String get tasks => _('Aufgaben', 'Tasks');
+  String get logs => _('Protokolle', 'Logs');
+  String get tasksSub => _('Hintergrundaufgaben des Servers: Verarbeitung, Prüfungen, Index.',
+      'Background tasks on the server: consumption, checks, index.');
+  String get noTasks => _('Keine Aufgaben', 'No tasks');
+  String get markRead => _('Als gelesen markieren', 'Mark as read');
+  String get markAllRead => _('Alle als gelesen markieren', 'Mark all as read');
+  String get taskQueued => _('Wartet', 'Queued');
+  String get taskRunning => _('Läuft', 'Running');
+  String get taskDone => _('Erfolgreich', 'Succeeded');
+  String get taskFailed => _('Fehlgeschlagen', 'Failed');
+  String get allStates => _('Alle', 'All');
+  String get logsForbidden =>
+      _('Keine Berechtigung, die Protokolle zu lesen.', 'No permission to read the logs.');
+  String get filterLog => _('Protokoll filtern …', 'Filter log …');
+  String get onlyErrors => _('Nur Warnungen und Fehler', 'Only warnings and errors');
+  String get copyText => _('Kopieren', 'Copy');
+  String get autoRefresh => _('Automatisch aktualisieren', 'Auto refresh');
 }
 
 extension SContext on BuildContext {

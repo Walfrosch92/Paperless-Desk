@@ -27,7 +27,8 @@ class IncomingFiles {
     _pending.addAll(args.where(_isFile));
     _channel.setMethodCallHandler((call) async {
       if (call.method == 'openFiles') {
-        final paths = (call.arguments as List?)
+        final paths =
+            (call.arguments as List?)
                 ?.whereType<String>()
                 .where(_isFile)
                 .toList() ??
@@ -61,6 +62,5 @@ class IncomingFiles {
   }
 
   static bool _isFile(String p) =>
-      p.isNotEmpty &&
-      FileSystemEntity.typeSync(p) == FileSystemEntityType.file;
+      p.isNotEmpty && FileSystemEntity.typeSync(p) == FileSystemEntityType.file;
 }

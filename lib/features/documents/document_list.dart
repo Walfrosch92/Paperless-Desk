@@ -106,7 +106,7 @@ class _DocumentListPaneState extends ConsumerState<DocumentListPane> {
             ),
             ToolButton(
               icon: Icons.refresh,
-              tooltip: '${s.reload} (${modKey}R)',
+              tooltip: s.reload,
               onPressed: () {
                 ref.invalidate(documentListProvider);
                 ref.invalidate(inboxCountProvider);
@@ -140,7 +140,7 @@ class _DocumentListPaneState extends ConsumerState<DocumentListPane> {
                 ref.read(searchProvider.notifier).set(v);
               },
               decoration: InputDecoration(
-                hintText: '${s.searchFulltext}  ${modKey}F',
+                hintText: s.searchFulltext,
                 prefixIcon: const Icon(Icons.search, size: 18),
                 suffixIcon: _search.text.isEmpty
                     ? null

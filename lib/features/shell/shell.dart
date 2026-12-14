@@ -7,10 +7,14 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/platform/incoming_files.dart';
 import '../../core/state/documents.dart';
 import '../../core/state/metadata.dart';
+import '../../core/state/shortcuts.dart';
 import '../../design/theme.dart';
 import '../../shared/widgets.dart';
 import '../chat/chat_panel.dart';
 import '../manage/manage_page.dart';
+import '../admin/admin_page.dart';
+import '../dashboard/dashboard_page.dart';
+import '../tasks/tasks_page.dart';
 import '../trash/trash_page.dart';
 import '../documents/detail_pane.dart';
 import '../documents/document_actions.dart';
@@ -45,8 +49,10 @@ class _ShellState extends ConsumerState<Shell> {
       _incoming = IncomingFiles.instance.stream.listen((paths) {
         if (mounted) quickUpload(context, ref, paths);
       });
-      Future.delayed(const Duration(seconds: 3),
-          () => ref.read(updateProvider.notifier).checkInBackground());
+      Future.delayed(
+        const Duration(seconds: 3),
+        () => ref.read(updateProvider.notifier).checkInBackground(),
+      );
     });
   }
 
@@ -57,75 +63,70 @@ class _ShellState extends ConsumerState<Shell> {
   }
 
   KeyEventResult _onKey(FocusNode _, KeyEvent e) {
-    if (e is! KeyDownEvent && e is! KeyRepeatEvent) return KeyEventResult.ignored;
+    if (e is! KeyDownEvent && e is! KeyRepeatEvent)
+      return KeyEventResult.ignored;
     final key = e.logicalKey;
-    final mod = isPrimaryModifierPressed();
     final sel = ref.read(selectionProvider);
     final selection = ref.read(selectionProvider.notifier);
+    final typing = isTyping();
 
-    if (mod) {
-      if (key == LogicalKeyboardKey.keyK) {
-        showCommandPalette(context);
-        return KeyEventResult.handled;
+    final action = ref.read(shortcutsProvider.notifier).match(key);
+    if (action != null) {
+      final combo = ref.read(shortcutsProvider)[action]!;
+      // Kürzel ohne ⌘/Strg/Alt nicht auslösen, während getippt wird.
+      if (typing && !combo.hasModifier) return KeyEventResult.ignored;
+      switch (action) {
+        case ShortcutAction.palette:
+          showCommandPalette(context);
+        case ShortcutAction.search:
+          listSearchFocus.requestFocus();
+        case ShortcutAction.upload:
+          pickAndUpload(context, ref);
+        case ShortcutAction.settings:
+          showSettings(context);
+        case ShortcutAction.reload:
+          ref.invalidate(documentListProvider);
+          ref.invalidate(metadataProvider);
+          ref.invalidate(inboxCountProvider);
+        case ShortcutAction.askArchive:
+          ref.read(sidebarProvider.notifier).select(const ChatItem());
+          WidgetsBinding.instance.addPostFrameCallback(
+            (_) => archiveChatFocus.requestFocus(),
+          );
+        case ShortcutAction.save:
+          saveMetadataIntent.value++;
+        case ShortcutAction.inspector:
+          ref.read(layoutProvider.notifier).toggleInspector();
+        case ShortcutAction.selectAll:
+          if (typing) return KeyEventResult.ignored;
+          selection.selectAll();
+        case ShortcutAction.next:
+          selection.move(1);
+        case ShortcutAction.previous:
+          selection.move(-1);
+        case ShortcutAction.markDone:
+          if (sel.ids.isEmpty) return KeyEventResult.ignored;
+          DocumentActions(context, ref).markDone(sel.ids.toList());
+        case ShortcutAction.delete:
+          if (typing || sel.ids.isEmpty) return KeyEventResult.ignored;
+          DocumentActions(context, ref).delete(sel.ids.toList());
       }
-      if (key == LogicalKeyboardKey.keyF) {
-        listSearchFocus.requestFocus();
-        return KeyEventResult.handled;
-      }
-      if (key == LogicalKeyboardKey.keyO) {
-        pickAndUpload(context, ref);
-        return KeyEventResult.handled;
-      }
-      if (key == LogicalKeyboardKey.comma) {
-        showSettings(context);
-        return KeyEventResult.handled;
-      }
-      if (key == LogicalKeyboardKey.keyR) {
-        ref.invalidate(documentListProvider);
-        ref.invalidate(metadataProvider);
-        ref.invalidate(inboxCountProvider);
-        return KeyEventResult.handled;
-      }
-      if (key == LogicalKeyboardKey.keyJ) {
-        ref.read(sidebarProvider.notifier).select(const ChatItem());
-        WidgetsBinding.instance.addPostFrameCallback((_) => archiveChatFocus.requestFocus());
-        return KeyEventResult.handled;
-      }
-      if (key == LogicalKeyboardKey.keyS) {
-        saveMetadataIntent.value++;
-        return KeyEventResult.handled;
-      }
-      if (key == LogicalKeyboardKey.keyI) {
-        ref.read(layoutProvider.notifier).toggleInspector();
-        return KeyEventResult.handled;
-      }
-      if (key == LogicalKeyboardKey.keyA && !isTyping()) {
-        selection.selectAll();
-        return KeyEventResult.handled;
-      }
-      if (key == LogicalKeyboardKey.backspace && isMac && !isTyping() && sel.ids.isNotEmpty) {
-        DocumentActions(context, ref).delete(sel.ids.toList());
-        return KeyEventResult.handled;
-      }
-      return KeyEventResult.ignored;
+      return KeyEventResult.handled;
     }
 
-    if (isTyping()) return KeyEventResult.ignored;
+    if (typing || isPrimaryModifierPressed()) return KeyEventResult.ignored;
 
-    if (key == LogicalKeyboardKey.arrowDown || key == LogicalKeyboardKey.keyJ) {
+    // Entf löscht immer, Pfeiltasten blättern immer.
+    if (key == LogicalKeyboardKey.delete && sel.ids.isNotEmpty) {
+      DocumentActions(context, ref).delete(sel.ids.toList());
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowDown) {
       selection.move(1);
       return KeyEventResult.handled;
     }
-    if (key == LogicalKeyboardKey.arrowUp || key == LogicalKeyboardKey.keyK) {
+    if (key == LogicalKeyboardKey.arrowUp) {
       selection.move(-1);
-      return KeyEventResult.handled;
-    }
-    if (key == LogicalKeyboardKey.keyE && sel.ids.isNotEmpty) {
-      DocumentActions(context, ref).markDone(sel.ids.toList());
-      return KeyEventResult.handled;
-    }
-    if (key == LogicalKeyboardKey.delete && sel.ids.isNotEmpty) {
-      DocumentActions(context, ref).delete(sel.ids.toList());
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.escape && sel.ids.isNotEmpty) {
@@ -139,7 +140,9 @@ class _ShellState extends ConsumerState<Shell> {
   Widget build(BuildContext context) {
     final surfaces = Surfaces.of(context);
     final layout = ref.watch(layoutProvider);
-    final hasSelection = ref.watch(selectionProvider.select((s) => s.ids.isNotEmpty));
+    final hasSelection = ref.watch(
+      selectionProvider.select((s) => s.ids.isNotEmpty),
+    );
     final item = ref.watch(sidebarProvider);
 
     return Scaffold(
@@ -148,37 +151,52 @@ class _ShellState extends ConsumerState<Shell> {
           focusNode: shellFocus,
           autofocus: true,
           onKeyEvent: _onKey,
-          child: LayoutBuilder(builder: (context, c) {
-            final wide = c.maxWidth >= 1100;
-            final listWidth = layout.listWidth.clamp(300.0, c.maxWidth * 0.45);
-            return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              const Sidebar(),
-              VerticalDivider(width: 1, color: surfaces.hairline),
-              if (isPageItem(item))
-                Expanded(
-                  child: switch (item) {
-                    TrashItem() => const TrashPage(),
-                    ManageItem() => const ManagePage(),
-                    _ => const ArchiveChatPage(),
-                  },
-                )
-              else if (wide) ...[
-                SizedBox(width: listWidth, child: const DocumentListPane()),
-                _Splitter(
-                  onDrag: (dx) => ref
-                      .read(layoutProvider.notifier)
-                      .setListWidth((listWidth + dx).clamp(300.0, c.maxWidth * 0.45)),
-                ),
-                const Expanded(child: DetailPane()),
-              ] else
-                Expanded(
-                  child: hasSelection
-                      ? DetailPane(
-                          onBack: () => ref.read(selectionProvider.notifier).clear())
-                      : const DocumentListPane(),
-                ),
-            ]);
-          }),
+          child: LayoutBuilder(
+            builder: (context, c) {
+              final wide = c.maxWidth >= 1100;
+              final listWidth = layout.listWidth.clamp(
+                300.0,
+                c.maxWidth * 0.45,
+              );
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Sidebar(),
+                  VerticalDivider(width: 1, color: surfaces.hairline),
+                  if (isPageItem(item))
+                    Expanded(
+                      child: switch (item) {
+                        DashboardItem() => const DashboardPage(),
+                        TasksItem() => const TasksPage(),
+                        AdminItem() => const AdminPage(),
+                        TrashItem() => const TrashPage(),
+                        ManageItem() => const ManagePage(),
+                        _ => const ArchiveChatPage(),
+                      },
+                    )
+                  else if (wide) ...[
+                    SizedBox(width: listWidth, child: const DocumentListPane()),
+                    _Splitter(
+                      onDrag: (dx) => ref
+                          .read(layoutProvider.notifier)
+                          .setListWidth(
+                            (listWidth + dx).clamp(300.0, c.maxWidth * 0.45),
+                          ),
+                    ),
+                    const Expanded(child: DetailPane()),
+                  ] else
+                    Expanded(
+                      child: hasSelection
+                          ? DetailPane(
+                              onBack: () =>
+                                  ref.read(selectionProvider.notifier).clear(),
+                            )
+                          : const DocumentListPane(),
+                    ),
+                ],
+              );
+            },
+          ),
         ),
       ),
     );
@@ -212,7 +230,9 @@ class _SplitterState extends State<_Splitter> {
           child: Center(
             child: Container(
               width: _hover ? 3 : 1,
-              color: _hover ? Theme.of(context).colorScheme.primary : surfaces.hairline,
+              color: _hover
+                  ? Theme.of(context).colorScheme.primary
+                  : surfaces.hairline,
             ),
           ),
         ),

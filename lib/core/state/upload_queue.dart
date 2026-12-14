@@ -41,17 +41,16 @@ class UploadItem {
     String? message,
     ApiException? error,
     int? documentId,
-  }) =>
-      UploadItem(
-        id: id,
-        path: path,
-        meta: meta,
-        phase: phase ?? this.phase,
-        progress: progress ?? this.progress,
-        message: message ?? this.message,
-        error: error ?? this.error,
-        documentId: documentId ?? this.documentId,
-      );
+  }) => UploadItem(
+    id: id,
+    path: path,
+    meta: meta,
+    phase: phase ?? this.phase,
+    progress: progress ?? this.progress,
+    message: message ?? this.message,
+    error: error ?? this.error,
+    documentId: documentId ?? this.documentId,
+  );
 }
 
 /// Warteschlange: Dateien werden nacheinander hochgeladen, danach wird die
@@ -84,8 +83,7 @@ class UploadQueue extends Notifier<List<UploadItem>> {
     _pump();
   }
 
-  void clearFinished() =>
-      state = state.where((i) => !i.finished).toList();
+  void clearFinished() => state = state.where((i) => !i.finished).toList();
 
   void _update(int id, UploadItem Function(UploadItem) f) {
     state = [for (final i in state) i.id == id ? f(i) : i];
@@ -96,8 +94,9 @@ class UploadQueue extends Notifier<List<UploadItem>> {
     _pumping = true;
     try {
       while (true) {
-        final next =
-            state.where((i) => i.phase == UploadPhase.waiting).firstOrNull;
+        final next = state
+            .where((i) => i.phase == UploadPhase.waiting)
+            .firstOrNull;
         if (next == null) break;
         await _upload(next);
       }
@@ -108,16 +107,24 @@ class UploadQueue extends Notifier<List<UploadItem>> {
 
   Future<void> _upload(UploadItem item) async {
     final client = ref.read(clientProvider);
-    _update(item.id, (i) => i.copyWith(phase: UploadPhase.uploading, progress: 0));
+    _update(
+      item.id,
+      (i) => i.copyWith(phase: UploadPhase.uploading, progress: 0),
+    );
     try {
-      final taskId = await client.upload(File(item.path), item.meta,
-          onProgress: (sent, total) {
-        if (total > 0) {
-          _update(item.id, (i) => i.copyWith(progress: sent / total));
-        }
-      });
-      _update(item.id,
-          (i) => i.copyWith(phase: UploadPhase.processing, progress: 1));
+      final taskId = await client.upload(
+        File(item.path),
+        item.meta,
+        onProgress: (sent, total) {
+          if (total > 0) {
+            _update(item.id, (i) => i.copyWith(progress: sent / total));
+          }
+        },
+      );
+      _update(
+        item.id,
+        (i) => i.copyWith(phase: UploadPhase.processing, progress: 1),
+      );
       unawaited(_follow(item.id, taskId));
     } on ApiException catch (e) {
       _update(item.id, (i) => i.copyWith(phase: UploadPhase.failed, error: e));
@@ -141,16 +148,22 @@ class UploadQueue extends Notifier<List<UploadItem>> {
       }
       if (s == null) continue;
       if (s.state == TaskState.success) {
-        _update(id, (i) => i.copyWith(
-            phase: UploadPhase.done, documentId: s!.documentId));
+        _update(
+          id,
+          (i) => i.copyWith(phase: UploadPhase.done, documentId: s!.documentId),
+        );
         ref.invalidate(documentListProvider);
         ref.invalidate(inboxCountProvider);
         return;
       }
       if (s.state == TaskState.failure) {
-        _update(id, (i) => i.copyWith(
+        _update(
+          id,
+          (i) => i.copyWith(
             phase: UploadPhase.failed,
-            message: _cleanResult(s!.result)));
+            message: _cleanResult(s!.result),
+          ),
+        );
         return;
       }
     }
@@ -167,5 +180,6 @@ class UploadQueue extends Notifier<List<UploadItem>> {
   }
 }
 
-final uploadQueueProvider =
-    NotifierProvider<UploadQueue, List<UploadItem>>(UploadQueue.new);
+final uploadQueueProvider = NotifierProvider<UploadQueue, List<UploadItem>>(
+  UploadQueue.new,
+);

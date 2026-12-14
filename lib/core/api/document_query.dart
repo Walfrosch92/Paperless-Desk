@@ -37,13 +37,12 @@ class DocumentQuery {
     String? search,
     SortField? sort,
     bool? descending,
-  }) =>
-      DocumentQuery(
-        baseParams: baseParams ?? this.baseParams,
-        search: search ?? this.search,
-        sort: sort ?? this.sort,
-        descending: descending ?? this.descending,
-      );
+  }) => DocumentQuery(
+    baseParams: baseParams ?? this.baseParams,
+    search: search ?? this.search,
+    sort: sort ?? this.sort,
+    descending: descending ?? this.descending,
+  );
 
   Map<String, String> toParams() {
     final p = <String, String>{...baseParams};
@@ -67,8 +66,14 @@ class DocumentQuery {
       _mapEquals(other.baseParams, baseParams);
 
   @override
-  int get hashCode => Object.hash(search, sort, descending,
-      Object.hashAllUnordered(baseParams.entries.map((e) => '${e.key}=${e.value}')));
+  int get hashCode => Object.hash(
+    search,
+    sort,
+    descending,
+    Object.hashAllUnordered(
+      baseParams.entries.map((e) => '${e.key}=${e.value}'),
+    ),
+  );
 
   static bool _mapEquals(Map<String, String> a, Map<String, String> b) {
     if (a.length != b.length) return false;
@@ -213,10 +218,7 @@ Map<String, String> savedViewParams(List<FilterRule> rules) {
         break;
     }
   }
-  return {
-    ...single,
-    for (final e in multi.entries) e.key: e.value.join(','),
-  };
+  return {...single, for (final e in multi.entries) e.key: e.value.join(',')};
 }
 
 // ---------------------------------------------------------------------------
@@ -261,18 +263,23 @@ abstract final class Rule {
 
   /// Regeln mit einer Liste von IDs (eine Regel je ID).
   static const idLists = {
-    tagsAll, tagsAny, tagsNone,
-    correspondentAny, correspondentNone,
-    documentTypeAny, documentTypeNone,
-    storagePathAny, storagePathNone,
+    tagsAll,
+    tagsAny,
+    tagsNone,
+    correspondentAny,
+    correspondentNone,
+    documentTypeAny,
+    documentTypeNone,
+    storagePathAny,
+    storagePathNone,
   };
 }
 
 extension FilterRuleList on List<FilterRule> {
   List<int> ids(int type) => [
-        for (final r in this)
-          if (r.type == type && r.value != null) ?int.tryParse(r.value!)
-      ];
+    for (final r in this)
+      if (r.type == type && r.value != null) ?int.tryParse(r.value!),
+  ];
 
   String? value(int type) => where((r) => r.type == type).firstOrNull?.value;
   bool has(int type) => any((r) => r.type == type);
@@ -282,11 +289,15 @@ extension FilterRuleList on List<FilterRule> {
     return where((r) => !t.contains(r.type)).toList();
   }
 
-  List<FilterRule> withIds(int type, Iterable<int> ids) =>
-      [...without([type]), for (final id in ids) FilterRule(type, '$id')];
+  List<FilterRule> withIds(int type, Iterable<int> ids) => [
+    ...without([type]),
+    for (final id in ids) FilterRule(type, '$id'),
+  ];
 
-  List<FilterRule> withValue(int type, String? value) =>
-      [...without([type]), if (value != null) FilterRule(type, value)];
+  List<FilterRule> withValue(int type, String? value) => [
+    ...without([type]),
+    if (value != null) FilterRule(type, value),
+  ];
 
   /// Gleiche Regeln, Reihenfolge egal.
   bool sameAs(List<FilterRule> other) {

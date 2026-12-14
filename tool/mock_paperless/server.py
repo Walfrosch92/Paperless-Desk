@@ -31,7 +31,7 @@ doc_types = [{"id": i, "name": n} for i, n in enumerate(["Rechnung", "Vertrag", 
 storage_paths = [{"id": 1, "name": "Privat", "path": "privat/{title}"}]
 custom_fields = [{"id": 1, "name": "Betrag", "data_type": "monetary"},
                  {"id": 2, "name": "Bezahlt", "data_type": "boolean"}]
-saved_views = [{"id": 1, "name": "Rechnungen", "show_in_sidebar": True, "sort_field": "created",
+saved_views = [{"id": 1, "name": "Rechnungen", "show_in_sidebar": True, "show_on_dashboard": True, "sort_field": "created",
                 "sort_reverse": True, "filter_rules": [{"rule_type": 6, "value": "2"}]}]
 
 base = json.load(open(os.path.join(HERE, "docs.json")))
@@ -53,6 +53,44 @@ notes = {1: [{"id": 1, "note": "Per Lastschrift bezahlt.", "created": "2026-12-0
               "user": {"id": 1, "username": "michael", "first_name": "", "last_name": ""}}]}
 documents[0]["notes"] = notes[1]
 tasks = {}
+task_list = [
+    {"id": 1, "task_id": "t-1", "task_file_name": "scan_2026_12_01.pdf", "task_name": "consume_file", "type": "file",
+     "status": "SUCCESS", "date_created": "2026-12-14T08:10:00+01:00", "date_done": "2026-12-14T08:10:20+01:00",
+     "result": "Success. New document id 1 created", "acknowledged": False, "related_document": 1},
+    {"id": 2, "task_id": "t-2", "task_file_name": "kaputt.pdf", "task_name": "consume_file", "type": "file",
+     "status": "FAILURE", "date_created": "2026-12-14T08:12:00+01:00", "date_done": "2026-12-14T08:12:03+01:00",
+     "result": "kaputt.pdf: Not consuming kaputt.pdf: It is a duplicate of Stromrechnung (#1).",
+     "acknowledged": False, "related_document": None},
+    {"id": 3, "task_id": "t-3", "task_file_name": None, "task_name": "check_sanity", "type": "scheduled_task",
+     "status": "SUCCESS", "date_created": "2026-12-13T00:30:00+01:00", "date_done": "2026-12-13T00:30:40+01:00",
+     "result": "No issues detected.", "acknowledged": True, "related_document": None},
+]
+logs = {"paperless": [
+    "[2026-12-14 08:10:00,123] [INFO] [paperless.consumer] Consuming scan_2026_12_01.pdf",
+    "[2026-12-14 08:10:20,456] [INFO] [paperless.consumer] Document 1 consumption finished",
+    "[2026-12-14 08:12:03,789] [WARNING] [paperless.consumer] kaputt.pdf: It is a duplicate",
+    "[2026-12-14 08:12:03,790] [ERROR] [paperless.tasks] ConsumerError: duplicate",
+], "mail": ["[2026-12-14 07:00:00,000] [DEBUG] [paperless_mail] Checking mail accounts"],
+   "celery": ["[2026-12-14 08:10:00,000] [INFO] Task documents.tasks.consume_file received"]}
+users = [{"id": 1, "username": "michael", "first_name": "Michael", "last_name": ""},
+         {"id": 2, "username": "anna", "first_name": "Anna", "last_name": "Muster"}]
+groups = [{"id": 1, "name": "Familie"}]
+share_links = []
+ADMIN = {}
+workflows = [{"id": 1, "name": "Rechnungen taggen", "order": 0, "enabled": True,
+              "triggers": [{"id": 1, "type": 2, "sources": [1, 2, 3, 4], "filter_filename": "*rechnung*",
+                            "matching_algorithm": 0, "match": "", "is_insensitive": True, "filter_has_tags": []}],
+              "actions": [{"id": 1, "type": 1, "assign_tags": [2], "assign_title": None},
+                          {"id": 2, "type": 4, "webhook": {"url": "https://example.com/hook"}}]}]
+mail_accounts = [{"id": 1, "name": "Privat", "imap_server": "imap.example.com", "imap_port": 993,
+                  "imap_security": 2, "username": "ich@example.com", "password": "**********",
+                  "character_set": "UTF-8", "account_type": 1}]
+mail_rules = [{"id": 1, "name": "Rechnungen per Mail", "account": 1, "enabled": True, "folder": "INBOX",
+               "filter_from": "rechnung@", "maximum_age": 30, "attachment_type": 1, "consumption_scope": 1,
+               "action": 3, "action_parameter": "", "assign_title_from": 1, "assign_correspondent_from": 1,
+               "assign_tags": [2], "order": 0}]
+ADMIN.update(users=users, groups=groups, workflows=workflows, mail_accounts=mail_accounts, mail_rules=mail_rules)
+emails = []
 next_id = [100]
 trash = []
 COLLECTIONS = {"tags": tags, "correspondents": correspondents, "document_types": doc_types,
@@ -141,7 +179,7 @@ class H(BaseHTTPRequestHandler):
         if not self._auth():
             return
         if p == "/api/ui_settings/":
-            return self._send(200, {"user": {"id": 1, "username": "michael"},
+            return self._send(200, {"user": {"id": 1, "username": "michael", "is_superuser": True},
                                     "settings": {"ai_enabled": AI_ENABLED}, "permissions": []})
         if p == "/api/tags/":
             return self._send(200, page(with_counts(tags, "tags")))
@@ -157,7 +195,26 @@ class H(BaseHTTPRequestHandler):
             return self._send(200, page(saved_views))
         if p == "/api/statistics/":
             return self._send(200, {"documents_total": len(documents),
-                                    "documents_inbox": sum(1 for d in documents if 1 in d["tags"])})
+                                    "documents_inbox": sum(1 for d in documents if 1 in d["tags"]),
+                                    "inbox_tag": 1, "inbox_tags": [1],
+                                    "document_file_type_counts": [
+                                        {"mime_type": "application/pdf", "mime_type_count": len(documents) - 2},
+                                        {"mime_type": "image/jpeg", "mime_type_count": 1},
+                                        {"mime_type": "message/rfc822", "mime_type_count": 1}],
+                                    "character_count": sum(len(d["content"]) for d in documents),
+                                    "tag_count": len(tags), "correspondent_count": len(correspondents),
+                                    "document_type_count": len(doc_types), "storage_path_count": len(storage_paths),
+                                    "current_asn": 109})
+        if p in ("/api/users/", "/api/groups/", "/api/workflows/", "/api/mail_accounts/", "/api/mail_rules/"):
+            return self._send(200, page(ADMIN[p.split("/")[2]]))
+        if p == "/api/logs/":
+            return self._send(200, list(logs))
+        m = re.match(r"^/api/logs/(\w+)/$", p)
+        if m:
+            return self._send(200, logs.get(m.group(1), []))
+        m = re.match(r"^/api/documents/(\d+)/share_links/$", p)
+        if m:
+            return self._send(200, [x for x in share_links if x["document"] == int(m.group(1))])
         if p == "/api/documents/":
             res = list(documents)
             if q.get("is_in_inbox") in ("true", "1"):
@@ -210,7 +267,13 @@ class H(BaseHTTPRequestHandler):
                 return self._send(404, {"detail": "Not found."})
             kind = m.group(2)
             if kind is None:
-                return self._send(200, public(d))
+                out = public(d)
+                if q.get("full_perms"):
+                    out.setdefault("owner", 1)
+                    out["permissions"] = d.get("permissions", {"view": {"users": [], "groups": []},
+                                                                 "change": {"users": [], "groups": []}})
+                    out["user_can_change"] = True
+                return self._send(200, out)
             if kind == "thumb":
                 return self._send(200, open(os.path.join(HERE, "files", d["file"] + ".png"), "rb").read(), "image/png")
             if kind in ("preview", "download"):
@@ -246,6 +309,8 @@ class H(BaseHTTPRequestHandler):
                                     "archive_checksum": "c0ffee", "archive_size": 20111,
                                     "archive_media_filename": "%07d.pdf" % i, "lang": "de"})
         if p == "/api/tasks/":
+            if "task_id" not in q:
+                return self._send(200, task_list)
             t = tasks.get(q.get("task_id"))
             return self._send(200, [t] if t else [])
         if p == "/api/search/":
@@ -269,6 +334,33 @@ class H(BaseHTTPRequestHandler):
             return self._send(400, {"non_field_errors": ["Unable to log in."]})
         if not self._auth():
             return
+        if p == "/api/mail_accounts/test/":
+            return self._send(200, {"success": True})
+        if re.match(r"^/api/mail_accounts/\d+/process/$", p):
+            return self._send(200, {"result": "OK"})
+        m = re.match(r"^/api/(users|groups|workflows|mail_accounts|mail_rules)/$", p)
+        if m:
+            b = self._json(); next_id[0] += 1; b["id"] = next_id[0]; b.pop("password", None)
+            LOG.append("  create " + json.dumps(b)); ADMIN[m.group(1)].append(b)
+            return self._send(201, b)
+        if p == "/api/tasks/acknowledge/":
+            b = self._json()
+            for t in task_list:
+                if b.get("all") or t["id"] in b.get("tasks", []):
+                    t["acknowledged"] = True
+            return self._send(200, {"result": 1})
+        if p == "/api/share_links/":
+            b = self._json(); next_id[0] += 1
+            link = {"id": next_id[0], "created": time.strftime("%Y-%m-%dT%H:%M:%S+01:00"),
+                    "expiration": b.get("expiration"), "slug": uuid.uuid4().hex + uuid.uuid4().hex[:18],
+                    "document": b["document"], "file_version": b.get("file_version", "archive")}
+            share_links.append(link)
+            return self._send(201, link)
+        if p == "/api/documents/email/":
+            b = self._json(); LOG.append("  email " + json.dumps(b)); emails.append(b)
+            if "@" not in b.get("addresses", ""):
+                return self._send(400, {"addresses": ["Invalid email address"]})
+            return self._send(200, {"message": "Email sent"})
         if p == "/api/documents/post_document/":
             n = int(self.headers.get("Content-Length") or 0)
             raw = self.rfile.read(n)
@@ -437,6 +529,13 @@ class H(BaseHTTPRequestHandler):
                 return self._send(404, {"detail": "Not found."})
             b = self._json(); LOG.append("  patch " + json.dumps(b)); o.update(b)
             return self._send(200, o)
+        m = re.match(r"^/api/(users|groups|workflows|mail_accounts|mail_rules)/(\d+)/$", p)
+        if m:
+            o = next((x for x in ADMIN[m.group(1)] if x["id"] == int(m.group(2))), None)
+            if not o:
+                return self._send(404, {"detail": "Not found."})
+            b = self._json(); b.pop("password", None); LOG.append("  patch " + json.dumps(b)); o.update(b)
+            return self._send(200, o)
         m = re.match(r"^/api/documents/(\d+)/versions/(\d+)/$", p)
         if m:
             d = next(x for x in documents if x["id"] == int(m.group(1)))
@@ -449,6 +548,8 @@ class H(BaseHTTPRequestHandler):
             return self._send(404, {"detail": "Not found."})
         b = self._json()
         LOG.append("  patch " + json.dumps(b))
+        if "set_permissions" in b:
+            d["permissions"] = b.pop("set_permissions")
         d.update(b)
         d["modified"] = time.strftime("%Y-%m-%dT%H:%M:%S+01:00")
         self._send(200, public(d))
@@ -473,6 +574,14 @@ class H(BaseHTTPRequestHandler):
                     d["tags"] = [t for t in d["tags"] if t != i]
                 elif key and d.get(key) == i:
                     d[key] = None
+            return self._send(204, b"")
+        m = re.match(r"^/api/(users|groups|workflows|mail_accounts|mail_rules)/(\d+)/$", p)
+        if m:
+            ADMIN[m.group(1)][:] = [x for x in ADMIN[m.group(1)] if x["id"] != int(m.group(2))]
+            return self._send(204, b"")
+        m = re.match(r"^/api/share_links/(\d+)/$", p)
+        if m:
+            share_links[:] = [x for x in share_links if x["id"] != int(m.group(1))]
             return self._send(204, b"")
         m = re.match(r"^/api/documents/(\d+)/versions/(\d+)/$", p)
         if m:

@@ -50,20 +50,23 @@ class MatchRule {
   final MatchAlgorithm algorithm;
   final String match;
   final bool insensitive;
-  const MatchRule(
-      {this.algorithm = MatchAlgorithm.none, this.match = '', this.insensitive = true});
+  const MatchRule({
+    this.algorithm = MatchAlgorithm.none,
+    this.match = '',
+    this.insensitive = true,
+  });
 
   factory MatchRule.fromJson(Map<String, dynamic> j) => MatchRule(
-        algorithm: MatchAlgorithm.from(j['matching_algorithm']),
-        match: (j['match'] ?? '') as String,
-        insensitive: j['is_insensitive'] != false,
-      );
+    algorithm: MatchAlgorithm.from(j['matching_algorithm']),
+    match: (j['match'] ?? '') as String,
+    insensitive: j['is_insensitive'] != false,
+  );
 
   Map<String, dynamic> toJson() => {
-        'matching_algorithm': algorithm.id,
-        'match': match,
-        'is_insensitive': insensitive,
-      };
+    'matching_algorithm': algorithm.id,
+    'match': match,
+    'is_insensitive': insensitive,
+  };
 }
 
 class Tag {
@@ -88,14 +91,14 @@ class Tag {
   });
 
   factory Tag.fromJson(Map<String, dynamic> j) => Tag(
-        id: j['id'] as int,
-        name: (j['name'] ?? '') as String,
-        color: parseHexColor(j['color'] as String?),
-        isInbox: j['is_inbox_tag'] == true,
-        documentCount: _int(j['document_count']) ?? 0,
-        rule: MatchRule.fromJson(j),
-        parent: _int(j['parent']),
-      );
+    id: j['id'] as int,
+    name: (j['name'] ?? '') as String,
+    color: parseHexColor(j['color'] as String?),
+    isInbox: j['is_inbox_tag'] == true,
+    documentCount: _int(j['document_count']) ?? 0,
+    rule: MatchRule.fromJson(j),
+    parent: _int(j['parent']),
+  );
 }
 
 String colorToHex(Color c) =>
@@ -111,20 +114,21 @@ class NamedObject {
   /// Nur Speicherpfade: Ablagemuster, z. B. `{{ correspondent }}/{{ title }}`.
   final String? path;
 
-  const NamedObject(
-      {required this.id,
-      required this.name,
-      this.documentCount = 0,
-      this.rule = const MatchRule(),
-      this.path});
+  const NamedObject({
+    required this.id,
+    required this.name,
+    this.documentCount = 0,
+    this.rule = const MatchRule(),
+    this.path,
+  });
 
   factory NamedObject.fromJson(Map<String, dynamic> j) => NamedObject(
-        id: j['id'] as int,
-        name: (j['name'] ?? '') as String,
-        documentCount: _int(j['document_count']) ?? 0,
-        rule: MatchRule.fromJson(j),
-        path: j['path'] as String?,
-      );
+    id: j['id'] as int,
+    name: (j['name'] ?? '') as String,
+    documentCount: _int(j['document_count']) ?? 0,
+    rule: MatchRule.fromJson(j),
+    path: j['path'] as String?,
+  );
 }
 
 class CustomField {
@@ -218,17 +222,17 @@ class SavedView {
   });
 
   factory SavedView.fromJson(Map<String, dynamic> j) => SavedView(
-        id: j['id'] as int,
-        name: (j['name'] ?? '') as String,
-        showInSidebar: j['show_in_sidebar'] == true,
-        showOnDashboard: j['show_on_dashboard'] == true,
-        sortField: j['sort_field'] as String?,
-        sortReverse: j['sort_reverse'] == true,
-        rules: ((j['filter_rules'] as List?) ?? const [])
-            .whereType<Map<String, dynamic>>()
-            .map(FilterRule.fromJson)
-            .toList(),
-      );
+    id: j['id'] as int,
+    name: (j['name'] ?? '') as String,
+    showInSidebar: j['show_in_sidebar'] == true,
+    showOnDashboard: j['show_on_dashboard'] == true,
+    sortField: j['sort_field'] as String?,
+    sortReverse: j['sort_reverse'] == true,
+    rules: ((j['filter_rules'] as List?) ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .map(FilterRule.fromJson)
+        .toList(),
+  );
 }
 
 class Document {
@@ -297,7 +301,10 @@ class Document {
       correspondent: _int(j['correspondent']),
       documentType: _int(j['document_type']),
       storagePath: _int(j['storage_path']),
-      tags: ((j['tags'] as List?) ?? const []).map(_int).whereType<int>().toList(),
+      tags: ((j['tags'] as List?) ?? const [])
+          .map(_int)
+          .whereType<int>()
+          .toList(),
       created: _day(j['created']),
       added: _date(j['added']),
       modified: _date(j['modified']),
@@ -330,18 +337,23 @@ class DocVersion {
   final String? label;
   final String? checksum;
   final bool isRoot;
-  const DocVersion(
-      {required this.id, this.added, this.label, this.checksum, this.isRoot = false});
+  const DocVersion({
+    required this.id,
+    this.added,
+    this.label,
+    this.checksum,
+    this.isRoot = false,
+  });
 
   factory DocVersion.fromJson(Map<String, dynamic> j) => DocVersion(
-        id: j['id'] as int,
-        added: _date(j['added']),
-        label: (j['version_label'] as String?)?.trim().isEmpty ?? true
-            ? null
-            : j['version_label'] as String,
-        checksum: j['checksum'] as String?,
-        isRoot: j['is_root'] == true,
-      );
+    id: j['id'] as int,
+    added: _date(j['added']),
+    label: (j['version_label'] as String?)?.trim().isEmpty ?? true
+        ? null
+        : j['version_label'] as String,
+    checksum: j['checksum'] as String?,
+    isRoot: j['is_root'] == true,
+  );
 }
 
 /// Eintrag im Änderungsverlauf (/documents/{id}/history/).
@@ -356,16 +368,23 @@ class HistoryEntry {
   final Map<String, dynamic> changes;
   final String? actor;
 
-  const HistoryEntry(
-      {required this.id, this.timestamp, required this.action, this.changes = const {}, this.actor});
+  const HistoryEntry({
+    required this.id,
+    this.timestamp,
+    required this.action,
+    this.changes = const {},
+    this.actor,
+  });
 
   factory HistoryEntry.fromJson(Map<String, dynamic> j) => HistoryEntry(
-        id: _int(j['id']) ?? 0,
-        timestamp: _date(j['timestamp']),
-        action: '${j['action'] ?? ''}',
-        changes: j['changes'] is Map ? Map<String, dynamic>.from(j['changes'] as Map) : const {},
-        actor: j['actor'] is Map ? j['actor']['username'] as String? : null,
-      );
+    id: _int(j['id']) ?? 0,
+    timestamp: _date(j['timestamp']),
+    action: '${j['action'] ?? ''}',
+    changes: j['changes'] is Map
+        ? Map<String, dynamic>.from(j['changes'] as Map)
+        : const {},
+    actor: j['actor'] is Map ? j['actor']['username'] as String? : null,
+  );
 }
 
 /// Technische Angaben (/documents/{id}/metadata/).
@@ -395,24 +414,29 @@ class DocMetadata {
   });
 
   factory DocMetadata.fromJson(Map<String, dynamic> j) => DocMetadata(
-        originalChecksum: j['original_checksum'] as String?,
-        originalSize: _int(j['original_size']),
-        originalMimeType: j['original_mime_type'] as String?,
-        mediaFilename: j['media_filename'] as String?,
-        hasArchiveVersion: j['has_archive_version'] == true,
-        archiveChecksum: j['archive_checksum'] as String?,
-        archiveSize: _int(j['archive_size']),
-        archiveMediaFilename: j['archive_media_filename'] as String?,
-        lang: j['lang'] as String?,
-        originalMetadata: ((j['original_metadata'] as List?) ?? const [])
-            .whereType<Map>()
-            .map((e) => (
-                  key: [e['prefix'], e['key']].whereType<String>().where((x) => x.isNotEmpty).join(':'),
-                  value: '${e['value'] ?? ''}'
-                ))
-            .where((e) => e.key.isNotEmpty)
-            .toList(),
-      );
+    originalChecksum: j['original_checksum'] as String?,
+    originalSize: _int(j['original_size']),
+    originalMimeType: j['original_mime_type'] as String?,
+    mediaFilename: j['media_filename'] as String?,
+    hasArchiveVersion: j['has_archive_version'] == true,
+    archiveChecksum: j['archive_checksum'] as String?,
+    archiveSize: _int(j['archive_size']),
+    archiveMediaFilename: j['archive_media_filename'] as String?,
+    lang: j['lang'] as String?,
+    originalMetadata: ((j['original_metadata'] as List?) ?? const [])
+        .whereType<Map>()
+        .map(
+          (e) => (
+            key: [
+              e['prefix'],
+              e['key'],
+            ].whereType<String>().where((x) => x.isNotEmpty).join(':'),
+            value: '${e['value'] ?? ''}',
+          ),
+        )
+        .where((e) => e.key.isNotEmpty)
+        .toList(),
+  );
 }
 
 class Note {
@@ -427,10 +451,10 @@ class Note {
     final u = j['user'];
     String? user;
     if (u is Map) {
-      final full = [u['first_name'], u['last_name']]
-          .whereType<String>()
-          .where((s) => s.isNotEmpty)
-          .join(' ');
+      final full = [
+        u['first_name'],
+        u['last_name'],
+      ].whereType<String>().where((s) => s.isNotEmpty).join(' ');
       user = full.isNotEmpty ? full : u['username'] as String?;
     }
     return Note(
@@ -461,15 +485,15 @@ class Suggestions {
       ((v as List?) ?? const []).map(_int).whereType<int>().toList();
 
   factory Suggestions.fromJson(Map<String, dynamic> j) => Suggestions(
-        tags: _ids(j['tags']),
-        correspondents: _ids(j['correspondents']),
-        documentTypes: _ids(j['document_types']),
-        storagePaths: _ids(j['storage_paths']),
-        dates: ((j['dates'] as List?) ?? const [])
-            .map(_day)
-            .whereType<DateTime>()
-            .toList(),
-      );
+    tags: _ids(j['tags']),
+    correspondents: _ids(j['correspondents']),
+    documentTypes: _ids(j['document_types']),
+    storagePaths: _ids(j['storage_paths']),
+    dates: ((j['dates'] as List?) ?? const [])
+        .map(_day)
+        .whereType<DateTime>()
+        .toList(),
+  );
 }
 
 enum TaskState { pending, started, success, failure, unknown }
@@ -490,8 +514,11 @@ class TaskStatus {
       'FAILURE' => TaskState.failure,
       _ => TaskState.unknown,
     };
-    return TaskStatus(state, j['result'] as String?,
-        _int(j['related_document']));
+    return TaskStatus(
+      state,
+      j['result'] as String?,
+      _int(j['related_document']),
+    );
   }
 }
 
@@ -510,8 +537,17 @@ class ServerInfo {
 
   /// Paperless-KI (ab Paperless-ngx 3.0) auf dem Server eingeschaltet.
   final bool aiEnabled;
-  const ServerInfo(this.version, this.apiVersion, this.username,
-      {this.aiEnabled = false, this.userId});
+
+  /// Superuser – sieht die Administration.
+  final bool isAdmin;
+  const ServerInfo(
+    this.version,
+    this.apiVersion,
+    this.username, {
+    this.aiEnabled = false,
+    this.userId,
+    this.isAdmin = false,
+  });
 }
 
 /// Quelle einer Chat-Antwort (Dokument, auf das sich die KI stützt).
@@ -564,21 +600,21 @@ class AiSuggestions {
       .toList();
 
   factory AiSuggestions.fromJson(Map<String, dynamic> j) => AiSuggestions(
-        title: (j['title'] as String?)?.trim().isEmpty ?? true
-            ? null
-            : (j['title'] as String).trim(),
-        tags: Suggestions._ids(j['tags']),
-        newTags: _names(j['suggested_tags']),
-        correspondents: Suggestions._ids(j['correspondents']),
-        newCorrespondents: _names(j['suggested_correspondents']),
-        documentTypes: Suggestions._ids(j['document_types']),
-        newDocumentTypes: _names(j['suggested_document_types']),
-        storagePaths: Suggestions._ids(j['storage_paths']),
-        dates: ((j['dates'] as List?) ?? const [])
-            .map(_day)
-            .whereType<DateTime>()
-            .toList(),
-      );
+    title: (j['title'] as String?)?.trim().isEmpty ?? true
+        ? null
+        : (j['title'] as String).trim(),
+    tags: Suggestions._ids(j['tags']),
+    newTags: _names(j['suggested_tags']),
+    correspondents: Suggestions._ids(j['correspondents']),
+    newCorrespondents: _names(j['suggested_correspondents']),
+    documentTypes: Suggestions._ids(j['document_types']),
+    newDocumentTypes: _names(j['suggested_document_types']),
+    storagePaths: Suggestions._ids(j['storage_paths']),
+    dates: ((j['dates'] as List?) ?? const [])
+        .map(_day)
+        .whereType<DateTime>()
+        .toList(),
+  );
 }
 
 /// Treffer der globalen Suche (/api/search/).
@@ -596,4 +632,184 @@ class GlobalSearchResult {
     this.documentTypes = const [],
     this.storagePaths = const [],
   });
+}
+
+/// Kennzahlen (/api/statistics/).
+class Statistics {
+  final int documentsTotal;
+  final int documentsInbox;
+  final int characterCount;
+  final int tagCount;
+  final int correspondentCount;
+  final int documentTypeCount;
+  final int storagePathCount;
+  final int? currentAsn;
+  final List<({String mimeType, int count})> fileTypes;
+
+  const Statistics({
+    this.documentsTotal = 0,
+    this.documentsInbox = 0,
+    this.characterCount = 0,
+    this.tagCount = 0,
+    this.correspondentCount = 0,
+    this.documentTypeCount = 0,
+    this.storagePathCount = 0,
+    this.currentAsn,
+    this.fileTypes = const [],
+  });
+
+  factory Statistics.fromJson(Map<String, dynamic> j) => Statistics(
+    documentsTotal: _int(j['documents_total']) ?? 0,
+    documentsInbox: _int(j['documents_inbox']) ?? 0,
+    characterCount: _int(j['character_count']) ?? 0,
+    tagCount: _int(j['tag_count']) ?? 0,
+    correspondentCount: _int(j['correspondent_count']) ?? 0,
+    documentTypeCount: _int(j['document_type_count']) ?? 0,
+    storagePathCount: _int(j['storage_path_count']) ?? 0,
+    currentAsn: _int(j['current_asn']),
+    fileTypes: ((j['document_file_type_counts'] as List?) ?? const [])
+        .whereType<Map>()
+        .map(
+          (e) => (
+            mimeType: '${e['mime_type'] ?? ''}',
+            count: _int(e['mime_type_count']) ?? 0,
+          ),
+        )
+        .toList(),
+  );
+}
+
+/// Freigabelink (/api/share_links/).
+class ShareLink {
+  final int id;
+  final String slug;
+  final DateTime? created;
+  final DateTime? expiration;
+
+  /// archive oder original
+  final String fileVersion;
+  const ShareLink({
+    required this.id,
+    required this.slug,
+    this.created,
+    this.expiration,
+    this.fileVersion = 'archive',
+  });
+
+  bool get expired =>
+      expiration != null && expiration!.isBefore(DateTime.now());
+
+  factory ShareLink.fromJson(Map<String, dynamic> j) => ShareLink(
+    id: j['id'] as int,
+    slug: '${j['slug'] ?? ''}',
+    created: _date(j['created']),
+    expiration: _date(j['expiration']),
+    fileVersion: '${j['file_version'] ?? 'archive'}',
+  );
+}
+
+class User {
+  final int id;
+  final String username;
+  final String fullName;
+  const User(this.id, this.username, this.fullName);
+  String get label => fullName.isEmpty ? username : '$fullName ($username)';
+
+  factory User.fromJson(Map<String, dynamic> j) => User(
+    j['id'] as int,
+    '${j['username'] ?? ''}',
+    [
+      j['first_name'],
+      j['last_name'],
+    ].whereType<String>().where((s) => s.isNotEmpty).join(' '),
+  );
+}
+
+class Group {
+  final int id;
+  final String name;
+  const Group(this.id, this.name);
+  factory Group.fromJson(Map<String, dynamic> j) =>
+      Group(j['id'] as int, '${j['name'] ?? ''}');
+}
+
+/// Besitzer und Rechte eines Dokuments.
+class DocPermissions {
+  final int? owner;
+  final List<int> viewUsers, viewGroups, changeUsers, changeGroups;
+  final bool userCanChange;
+  const DocPermissions({
+    this.owner,
+    this.viewUsers = const [],
+    this.viewGroups = const [],
+    this.changeUsers = const [],
+    this.changeGroups = const [],
+    this.userCanChange = true,
+  });
+
+  static List<int> _ids(dynamic m, String k) => m is Map
+      ? ((m[k] as List?) ?? const []).map(_int).whereType<int>().toList()
+      : const [];
+
+  factory DocPermissions.fromJson(Map<String, dynamic> j) {
+    final p = j['permissions'];
+    final view = p is Map ? p['view'] : null;
+    final change = p is Map ? p['change'] : null;
+    return DocPermissions(
+      owner: _int(j['owner']),
+      viewUsers: _ids(view, 'users'),
+      viewGroups: _ids(view, 'groups'),
+      changeUsers: _ids(change, 'users'),
+      changeGroups: _ids(change, 'groups'),
+      userCanChange: j['user_can_change'] != false,
+    );
+  }
+
+  Map<String, dynamic> toSetPermissions() => {
+    'view': {'users': viewUsers, 'groups': viewGroups},
+    'change': {'users': changeUsers, 'groups': changeGroups},
+  };
+}
+
+/// Hintergrundaufgabe (/api/tasks/).
+class PaperlessTask {
+  final int id;
+  final String taskId;
+  final String? fileName;
+  final String? name;
+  final String type;
+  final TaskState state;
+  final String? result;
+  final DateTime? created;
+  final DateTime? done;
+  final bool acknowledged;
+  final int? documentId;
+
+  const PaperlessTask({
+    required this.id,
+    required this.taskId,
+    this.fileName,
+    this.name,
+    this.type = '',
+    required this.state,
+    this.result,
+    this.created,
+    this.done,
+    this.acknowledged = false,
+    this.documentId,
+  });
+
+  factory PaperlessTask.fromJson(Map<String, dynamic> j) => PaperlessTask(
+    id: _int(j['id']) ?? 0,
+    taskId: '${j['task_id'] ?? ''}',
+    fileName: j['task_file_name'] as String?,
+    name: j['task_name'] as String?,
+    type: '${j['type'] ?? ''}',
+    state: TaskStatus.fromJson(j).state,
+    result: j['result']?.toString(),
+    created: _date(j['date_created']),
+    done: _date(j['date_done']),
+    acknowledged: j['acknowledged'] == true,
+    documentId: _int(j['related_document']),
+  );
 }

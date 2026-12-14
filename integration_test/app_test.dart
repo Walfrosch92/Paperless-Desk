@@ -298,6 +298,91 @@ void main() {
     await tester.tap(find.text('Details'));
     await settle(tester, 500);
 
+    // --- Freigabelink, E-Mail, Berechtigungen ------------------------------
+    Future<void> more(String entry) async {
+      await tester.tap(find.byTooltip('Mehr').last);
+      await settle(tester, 500);
+      await tester.tap(find.text(entry));
+      await settle(tester, 1200);
+    }
+
+    await more('Freigabelinks …');
+    expect(find.text('Noch keine Freigabelinks'), findsOneWidget);
+    await tester.tap(find.text('Link erstellen'));
+    await settle(tester, 1500);
+    expect(find.textContaining('/share/'), findsOneWidget);
+    await snap(tester, '25_share');
+    await tester.tap(find.text('Schließen'));
+    await settle(tester, 600);
+
+    await more('Per E-Mail senden …');
+    await tester.enterText(
+        find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextField)).first,
+        'anna@example.com');
+    await settle(tester, 400);
+    await snap(tester, '26_email');
+    await tester.tap(find.widgetWithText(FilledButton, 'Senden'));
+    await settle(tester, 1500);
+    expect(find.text('E-Mail gesendet'), findsOneWidget);
+
+    await more('Berechtigungen …');
+    await tester.tap(find.text('Hinzufügen').first);
+    await settle(tester, 600);
+    await tester.tap(find.text('Anna Muster (anna)').last);
+    await settle(tester, 600);
+    await snap(tester, '27_permissions');
+    await tester.tap(find.widgetWithText(FilledButton, 'Sichern'));
+    await settle(tester, 1500);
+    expect(find.text('Berechtigungen gespeichert'), findsOneWidget);
+
+    // --- Übersicht, Aufgaben, Protokolle -----------------------------------
+    await tester.tap(find.text('Übersicht'));
+    await settle(tester, 3000);
+    expect(find.text('Zuletzt hinzugefügt'), findsOneWidget);
+    expect(find.text('Dateitypen'), findsOneWidget);
+    await snap(tester, '28_dashboard');
+    await tester.tap(find.text('Aufgaben').first);
+    await settle(tester, 2000);
+    expect(find.text('kaputt.pdf'), findsOneWidget);
+    await snap(tester, '29_tasks');
+    await tester.tap(find.text('Alle als gelesen markieren'));
+    await settle(tester, 1500);
+    expect(find.text('Alle als gelesen markieren'), findsNothing);
+    await tester.tap(find.text('Protokolle'));
+    await settle(tester, 2000);
+    expect(find.textContaining('ConsumerError'), findsOneWidget);
+    await snap(tester, '30_logs');
+
+    // --- Administration (Superuser) ----------------------------------------
+    await tester.tap(find.text('Administration'));
+    await settle(tester, 2000);
+    expect(find.text('Rechnungen taggen'), findsOneWidget);
+    await snap(tester, '31_admin_workflows');
+    await tester.tap(find.text('Rechnungen taggen'));
+    await settle(tester, 1000);
+    expect(find.text('Workflow bearbeiten'), findsOneWidget);
+    await snap(tester, '32_workflow_editor');
+    await tester.tap(find.widgetWithText(FilledButton, 'Sichern'));
+    await settle(tester, 1500);
+    expect(find.text('Workflow bearbeiten'), findsNothing);
+    await tester.tap(find.text('Mail'));
+    await settle(tester, 1500);
+    expect(find.text('Rechnungen per Mail'), findsOneWidget);
+    await snap(tester, '33_admin_mail');
+    await tester.tap(find.text('Benutzer & Gruppen'));
+    await settle(tester, 1500);
+    expect(find.text('Anna Muster (anna)'), findsOneWidget);
+    await tester.tap(find.text('Neuer Benutzer'));
+    await settle(tester, 800);
+    final userFields = find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextField));
+    await tester.enterText(userFields.at(0), 'tester');
+    await tester.enterText(userFields.at(4), 'geheim123');
+    await settle(tester, 400);
+    await tester.tap(find.widgetWithText(FilledButton, 'Sichern'));
+    await settle(tester, 1500);
+    expect(find.text('tester'), findsOneWidget);
+    await snap(tester, '34_admin_users');
+
     // --- Dunkel + Einstellungen --------------------------------------------
     await container.read(appSettingsProvider.notifier).setTheme('dark');
     await tester.tap(find.text('Posteingang').first);
@@ -308,6 +393,21 @@ void main() {
     await withMod(tester, LogicalKeyboardKey.comma);
     await settle(tester, 1000);
     await snap(tester, '13_settings');
+    // Kürzel anpassen: „Aus Posteingang“ auf D legen, dann alles zurück
+    final scEntry = find.descendant(of: find.byType(Dialog), matching: find.text('Aus Posteingang'));
+    await tester.ensureVisible(scEntry);
+    await settle(tester, 400);
+    await tester.tap(scEntry);
+    await settle(tester, 600);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyD);
+    await settle(tester, 300);
+    await snap(tester, '35_shortcut_record');
+    await tester.tap(find.widgetWithText(FilledButton, 'Sichern').last);
+    await settle(tester, 600);
+    expect(find.descendant(of: find.byType(Dialog), matching: find.text('D')), findsOneWidget);
+    await snap(tester, '36_shortcuts');
+    await tester.tap(find.text('Alle zurücksetzen'));
+    await settle(tester, 400);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await container.read(appSettingsProvider.notifier).setTheme('light');
     await settle(tester, 1500);

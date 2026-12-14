@@ -22,15 +22,18 @@ class ChatMessage {
     this.error,
   });
 
-  ChatMessage copyWith({String? text, List<ChatReference>? references,
-          bool? streaming, ApiException? error}) =>
-      ChatMessage(
-        fromUser: fromUser,
-        text: text ?? this.text,
-        references: references ?? this.references,
-        streaming: streaming ?? this.streaming,
-        error: error ?? this.error,
-      );
+  ChatMessage copyWith({
+    String? text,
+    List<ChatReference>? references,
+    bool? streaming,
+    ApiException? error,
+  }) => ChatMessage(
+    fromUser: fromUser,
+    text: text ?? this.text,
+    references: references ?? this.references,
+    streaming: streaming ?? this.streaming,
+    error: error ?? this.error,
+  );
 }
 
 /// Verlauf eines Chats. [scope] = Dokument-ID, 0 = ganzes Archiv.
@@ -62,15 +65,21 @@ class ChatNotifier extends Notifier<List<ChatMessage>> {
     ];
     final cancel = _cancel = CancelToken();
     try {
-      await for (final chunk in ref.read(clientProvider).chat(
-          q.length > 4000 ? q.substring(0, 4000) : q,
-          documentId: scope == 0 ? null : scope,
-          cancel: cancel)) {
-        _updateLast((m) => m.copyWith(
-              text: chunk.text,
-              references: chunk.references,
-              streaming: !chunk.done,
-            ));
+      await for (final chunk
+          in ref
+              .read(clientProvider)
+              .chat(
+                q.length > 4000 ? q.substring(0, 4000) : q,
+                documentId: scope == 0 ? null : scope,
+                cancel: cancel,
+              )) {
+        _updateLast(
+          (m) => m.copyWith(
+            text: chunk.text,
+            references: chunk.references,
+            streaming: !chunk.done,
+          ),
+        );
       }
       _updateLast((m) => m.copyWith(streaming: false));
     } catch (e) {
@@ -78,7 +87,9 @@ class ChatNotifier extends Notifier<List<ChatMessage>> {
         _updateLast((m) => m.copyWith(streaming: false));
         return;
       }
-      _updateLast((m) => m.copyWith(streaming: false, error: ApiException.from(e)));
+      _updateLast(
+        (m) => m.copyWith(streaming: false, error: ApiException.from(e)),
+      );
     }
   }
 
@@ -99,8 +110,11 @@ class ChatNotifier extends Notifier<List<ChatMessage>> {
 }
 
 final chatProvider =
-    NotifierProvider.family<ChatNotifier, List<ChatMessage>, int>(ChatNotifier.new);
+    NotifierProvider.family<ChatNotifier, List<ChatMessage>, int>(
+      ChatNotifier.new,
+    );
 
 /// Ist die Paperless-KI auf dem Server eingeschaltet?
-final aiEnabledProvider =
-    Provider<bool>((ref) => ref.watch(clientProvider).info.aiEnabled);
+final aiEnabledProvider = Provider<bool>(
+  (ref) => ref.watch(clientProvider).info.aiEnabled,
+);

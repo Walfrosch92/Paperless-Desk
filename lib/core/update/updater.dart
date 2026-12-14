@@ -12,7 +12,13 @@ class UpdateInfo {
   final String downloadUrl;
   final int size;
   final String page;
-  const UpdateInfo(this.latest, this.notes, this.downloadUrl, this.size, this.page);
+  const UpdateInfo(
+    this.latest,
+    this.notes,
+    this.downloadUrl,
+    this.size,
+    this.page,
+  );
 }
 
 List<int> versionTuple(String text) {
@@ -49,14 +55,16 @@ class Updater {
   /// null = aktuell. Wirft bei Verbindungsfehlern.
   static Future<UpdateInfo?> check() async {
     final current = await currentVersion();
-    final r = await Dio(BaseOptions(
-      connectTimeout: const Duration(seconds: 8),
-      receiveTimeout: const Duration(seconds: 8),
-      headers: {
-        'Accept': 'application/vnd.github+json',
-        'User-Agent': 'PaperlessDesk-Updater',
-      },
-    )).get('https://api.github.com/repos/${AppInfo.repo}/releases/latest');
+    final r = await Dio(
+      BaseOptions(
+        connectTimeout: const Duration(seconds: 8),
+        receiveTimeout: const Duration(seconds: 8),
+        headers: {
+          'Accept': 'application/vnd.github+json',
+          'User-Agent': 'PaperlessDesk-Updater',
+        },
+      ),
+    ).get('https://api.github.com/repos/${AppInfo.repo}/releases/latest');
     final d = r.data as Map;
     final tag = '${d['tag_name'] ?? ''}';
     if (!isNewer(tag, current)) return null;
@@ -77,19 +85,28 @@ class Updater {
   /// Lädt das Update und startet die Installation. Danach beendet sich die
   /// App (Windows: stilles Setup startet die App neu; macOS: ein kleines
   /// Skript ersetzt die App nach dem Beenden und öffnet sie wieder).
-  static Future<void> install(UpdateInfo info,
-      {void Function(double)? onProgress}) async {
+  static Future<void> install(
+    UpdateInfo info, {
+    void Function(double)? onProgress,
+  }) async {
     final dir = await Directory.systemTemp.createTemp('paperless-desk-update');
     final file = '${dir.path}${Platform.pathSeparator}$_asset';
-    await Dio().download(info.downloadUrl, file,
-        onReceiveProgress: (r, t) {
-      final total = t > 0 ? t : info.size;
-      if (total > 0) onProgress?.call(r / total);
-    });
+    await Dio().download(
+      info.downloadUrl,
+      file,
+      onReceiveProgress: (r, t) {
+        final total = t > 0 ? t : info.size;
+        if (total > 0) onProgress?.call(r / total);
+      },
+    );
 
     if (Platform.isWindows) {
-      await Process.start(file, ['/SILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/restart=1'],
-          mode: ProcessStartMode.detached);
+      await Process.start(file, [
+        '/SILENT',
+        '/SUPPRESSMSGBOXES',
+        '/NORESTART',
+        '/restart=1',
+      ], mode: ProcessStartMode.detached);
       exit(0);
     }
 
@@ -98,17 +115,26 @@ class Updater {
       final exe = Platform.resolvedExecutable;
       final appPath = exe.substring(0, exe.indexOf('.app/') + 4);
       final mount = '${dir.path}/mnt';
-      final attach = await Process.run(
-          'hdiutil', ['attach', '-nobrowse', '-noautoopen', '-mountpoint', mount, file]);
+      final attach = await Process.run('hdiutil', [
+        'attach',
+        '-nobrowse',
+        '-noautoopen',
+        '-mountpoint',
+        mount,
+        file,
+      ]);
       if (attach.exitCode != 0) {
         throw Exception('hdiutil: ${attach.stderr}');
       }
       final newApp = Directory(mount)
           .listSync(recursive: true, followLinks: false)
           .whereType<Directory>()
-          .firstWhere((d) => d.path.endsWith('.app'),
-              orElse: () => throw Exception('Keine App im DMG'));
-      final script = '''
+          .firstWhere(
+            (d) => d.path.endsWith('.app'),
+            orElse: () => throw Exception('Keine App im DMG'),
+          );
+      final script =
+          '''
 #!/bin/bash
 while kill -0 $pid 2>/dev/null; do sleep 0.3; done
 rm -rf "$appPath"
@@ -119,8 +145,9 @@ open "$appPath"
 ''';
       final sh = File('${dir.path}/update.sh');
       await sh.writeAsString(script);
-      await Process.start('/bin/bash', [sh.path],
-          mode: ProcessStartMode.detached);
+      await Process.start('/bin/bash', [
+        sh.path,
+      ], mode: ProcessStartMode.detached);
       exit(0);
     }
   }

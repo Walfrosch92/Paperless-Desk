@@ -1,12 +1,9 @@
-import 'dart:math' as math;
-
 import 'package:material_ui/material_ui.dart';
 
-import '../../design/theme.dart';
 
-/// Bildmarke „Paperless Desk“: ein Dokument mit Eselsohr steht auf einer
-/// Schreibtischplatte (Perspektive), daneben ein Funke für die KI.
-/// Abgerundetes Quadrat im Tinten-Grün der App.
+/// Bildmarke „Paperless Desk“ – Abwandlung des Paperless-Uploader-Logos:
+/// das weiße Blattpaar auf dunkelgrünem Grund, hier auf dem Bildschirm
+/// eines Desktop-Monitors.
 class AppMark extends StatelessWidget {
   final double size;
   const AppMark({super.key, this.size = 40});
@@ -16,106 +13,102 @@ class AppMark extends StatelessWidget {
       CustomPaint(size: Size.square(size), painter: _MarkPainter());
 }
 
-const _mint = Color(0xFF9FDCC6);
+/// Grün des Paperless Uploaders.
+const _green = Color(0xFF1B5121);
+const _desk = Color(0xFFB9DDBE);
 
 class _MarkPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final s = size.width;
     final rect = Offset.zero & size;
-    final bg = RRect.fromRectAndRadius(rect, Radius.circular(s * 0.23));
+    final bg = RRect.fromRectAndRadius(rect, Radius.circular(s * 0.11));
     canvas.drawRRect(
       bg,
       Paint()
         ..shader = const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFF3F8C76), kSeed, Color(0xFF214F42)],
-          stops: [0, 0.6, 1],
+          colors: [Color(0xFF256B2D), _green, Color(0xFF143D18)],
+          stops: [0, 0.55, 1],
         ).createShader(rect),
     );
     canvas.save();
     canvas.clipRRect(bg);
 
-    // Schreibtischplatte: Trapez in Perspektive, darunter die Kante.
-    final top = s * 0.70, bottom = s * 0.80;
-    final desk = Path()
-      ..moveTo(s * 0.20, top)
-      ..lineTo(s * 0.80, top)
-      ..lineTo(s * 0.94, bottom)
-      ..lineTo(s * 0.06, bottom)
-      ..close();
-    canvas.drawPath(desk, Paint()..color = _mint.withValues(alpha: 0.55));
-    final edge = Rect.fromLTRB(s * 0.06, bottom, s * 0.94, bottom + s * 0.05);
+    // Monitor: heller Rahmen, dunkler Bildschirm, Fuß.
+    final frame = RRect.fromRectAndRadius(
+        Rect.fromLTRB(s * 0.13, s * 0.17, s * 0.87, s * 0.69), Radius.circular(s * 0.05));
+    canvas.drawRRect(frame, Paint()..color = _desk);
+    final screen = RRect.fromRectAndRadius(
+        Rect.fromLTRB(s * 0.17, s * 0.21, s * 0.83, s * 0.65), Radius.circular(s * 0.025));
+    canvas.drawRRect(screen, Paint()..color = const Color(0xFF143D18));
+    final stand = Paint()..color = _desk;
+    canvas.drawPath(
+        Path()
+          ..moveTo(s * 0.44, s * 0.69)
+          ..lineTo(s * 0.56, s * 0.69)
+          ..lineTo(s * 0.58, s * 0.79)
+          ..lineTo(s * 0.42, s * 0.79)
+          ..close(),
+        stand);
     canvas.drawRRect(
-        RRect.fromRectAndCorners(edge,
-            bottomLeft: Radius.circular(s * 0.02), bottomRight: Radius.circular(s * 0.02)),
-        Paint()..color = _mint.withValues(alpha: 0.85));
+        RRect.fromRectAndRadius(
+            Rect.fromLTRB(s * 0.30, s * 0.78, s * 0.70, s * 0.83), Radius.circular(s * 0.025)),
+        stand);
 
-    // Schatten des Blatts auf der Platte.
-    canvas.drawOval(
-      Rect.fromCenter(center: Offset(s * 0.47, top + s * 0.035), width: s * 0.44, height: s * 0.05),
-      Paint()..color = const Color(0xFF173B31).withValues(alpha: 0.35),
+    // Blattpaar des Uploaders, verkleinert auf dem Bildschirm.
+    canvas.save();
+    canvas.translate(s * 0.50, s * 0.43);
+    canvas.scale(0.66);
+    canvas.translate(-s * 0.52, -s * 0.455);
+    final white = Paint()..color = Colors.white;
+    // Fußpunkt des Stiels auf der Platte.
+    final foot = Offset(s * 0.37, s * 0.76);
+
+    // Großes Blatt: vom Stielansatz schräg nach oben rechts.
+    final b0 = Offset(s * 0.43, s * 0.62);
+    final tip = Offset(s * 0.77, s * 0.15);
+    final big = Path()
+      ..moveTo(b0.dx, b0.dy)
+      ..cubicTo(s * 0.33, s * 0.48, s * 0.42, s * 0.36, s * 0.55, s * 0.29)
+      ..cubicTo(s * 0.66, s * 0.23, s * 0.74, s * 0.21, tip.dx, tip.dy)
+      ..cubicTo(s * 0.80, s * 0.30, s * 0.78, s * 0.45, s * 0.68, s * 0.54)
+      ..cubicTo(s * 0.60, s * 0.61, s * 0.50, s * 0.64, b0.dx, b0.dy)
+      ..close();
+    canvas.drawPath(big, white);
+
+    // Kleines Blatt links.
+    final c0 = Offset(s * 0.375, s * 0.655);
+    final small = Path()
+      ..moveTo(c0.dx, c0.dy)
+      ..cubicTo(s * 0.27, s * 0.61, s * 0.22, s * 0.52, s * 0.27, s * 0.40)
+      ..cubicTo(s * 0.33, s * 0.47, s * 0.40, s * 0.54, c0.dx, c0.dy)
+      ..close();
+    canvas.drawPath(small, white);
+    // Mittelrippe im kleinen Blatt (Grün auf Weiß).
+    canvas.drawPath(
+      Path()
+        ..moveTo(s * 0.36, s * 0.615)
+        ..quadraticBezierTo(s * 0.34, s * 0.53, s * 0.30, s * 0.47),
+      Paint()
+        ..color = _green
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = s * 0.012
+        ..strokeCap = StrokeCap.round,
     );
 
-    // Dokument mit Eselsohr, steht auf der Platte.
-    final w = s * 0.38, h = s * 0.50, ear = s * 0.11, r = s * 0.04;
-    final x = s * 0.28, y = top + s * 0.02 - h;
-    final page = Path()
-      ..moveTo(x + r, y)
-      ..lineTo(x + w - ear, y)
-      ..lineTo(x + w, y + ear)
-      ..lineTo(x + w, y + h - r)
-      ..quadraticBezierTo(x + w, y + h, x + w - r, y + h)
-      ..lineTo(x + r, y + h)
-      ..quadraticBezierTo(x, y + h, x, y + h - r)
-      ..lineTo(x, y + r)
-      ..quadraticBezierTo(x, y, x + r, y)
-      ..close();
-    canvas.drawPath(page, Paint()..color = Colors.white);
-    // Eselsohr
-    final fold = Path()
-      ..moveTo(x + w - ear, y)
-      ..lineTo(x + w - ear, y + ear - r * 0.5)
-      ..quadraticBezierTo(x + w - ear, y + ear, x + w - ear + r * 0.5, y + ear)
-      ..lineTo(x + w, y + ear)
-      ..close();
-    canvas.drawPath(fold, Paint()..color = const Color(0xFFCFE8DF));
-
-    // Zeilen
-    final line = Paint()
-      ..color = kSeed.withValues(alpha: 0.6)
-      ..strokeWidth = s * 0.034
+    // Stiel: vom Fuß zu beiden Blättern.
+    final stem = Paint()
+      ..color = Colors.white
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = s * 0.028
       ..strokeCap = StrokeCap.round;
-    final lx = x + w * 0.2;
-    for (var i = 0; i < 3; i++) {
-      final ly = y + h * (0.40 + i * 0.17);
-      final lw = i == 2 ? w * 0.34 : w * 0.6;
-      canvas.drawLine(Offset(lx, ly), Offset(lx + lw, ly), line);
-    }
-
-    // Funke (KI) oben rechts.
-    _sparkle(canvas, Offset(s * 0.76, s * 0.25), s * 0.095, _mint);
-    _sparkle(canvas, Offset(s * 0.85, s * 0.42), s * 0.045, _mint.withValues(alpha: 0.8));
+    canvas.drawLine(foot, b0, stem);
+    canvas.drawLine(Offset(s * 0.396, s * 0.70), c0, stem);
     canvas.restore();
-  }
 
-  void _sparkle(Canvas canvas, Offset c, double r, Color color) {
-    final p = Path();
-    for (var i = 0; i < 4; i++) {
-      final a = i * math.pi / 2 - math.pi / 2;
-      final tip = c + Offset(math.cos(a), math.sin(a)) * r;
-      final a2 = a + math.pi / 4;
-      final waist = c + Offset(math.cos(a2), math.sin(a2)) * r * 0.24;
-      if (i == 0) {
-        p.moveTo(tip.dx, tip.dy);
-      } else {
-        p.lineTo(tip.dx, tip.dy);
-      }
-      p.lineTo(waist.dx, waist.dy);
-    }
-    p.close();
-    canvas.drawPath(p, Paint()..color = color);
+    canvas.restore();
   }
 
   @override

@@ -4,8 +4,9 @@ import '../api/paperless_client.dart';
 import '../storage/config_store.dart';
 
 /// Wird in main() mit der geöffneten Konfiguration überschrieben.
-final configProvider =
-    Provider<ConfigStore>((ref) => throw UnimplementedError('configProvider'));
+final configProvider = Provider<ConfigStore>(
+  (ref) => throw UnimplementedError('configProvider'),
+);
 
 sealed class SessionState {
   const SessionState();
@@ -69,8 +70,9 @@ class SessionNotifier extends AsyncNotifier<SessionState> {
   }
 }
 
-final sessionProvider =
-    AsyncNotifierProvider<SessionNotifier, SessionState>(SessionNotifier.new);
+final sessionProvider = AsyncNotifierProvider<SessionNotifier, SessionState>(
+  SessionNotifier.new,
+);
 
 /// Der verbundene Client. Nur innerhalb der Hauptansicht verwenden (dort ist
 /// die Sitzung garantiert verbunden).
@@ -109,5 +111,6 @@ class AppSettingsNotifier extends Notifier<AppSettings> {
   }
 }
 
-final appSettingsProvider =
-    NotifierProvider<AppSettingsNotifier, AppSettings>(AppSettingsNotifier.new);
+final appSettingsProvider = NotifierProvider<AppSettingsNotifier, AppSettings>(
+  AppSettingsNotifier.new,
+);

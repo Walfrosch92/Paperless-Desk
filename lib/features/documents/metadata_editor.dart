@@ -253,7 +253,7 @@ class _MetadataEditorState extends ConsumerState<MetadataEditor>
                         ? const SizedBox(
                             width: 16, height: 16,
                             child: CircularProgressIndicator(strokeWidth: 2))
-                        : Text('${s.save}  ${modKey}S'),
+                        : Text(s.save),
                   ),
                 ]),
               )
