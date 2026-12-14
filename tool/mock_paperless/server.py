@@ -1,0 +1,497 @@
+"""Mini-Simulator der Paperless-ngx-API – nur zum Testen von Paperless Desk.
+
+Vorher einmal: python3 make_samples.py
+Start:         python3 server.py 8765
+Anmeldung:     Token „testtoken“ oder Benutzer „michael“ / Passwort „geheim“.
+Dateien mit „duplicate“ im Namen schlagen bei der Verarbeitung fehl.
+"""
+import io, json, os, re, sys, threading, time, uuid, zipfile
+from email.parser import BytesParser
+from email.policy import default as email_default
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import urlparse, parse_qs
+
+HERE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
+TOKEN = "testtoken"
+AI_ENABLED = os.environ.get("MOCK_AI", "1") == "1"
+CHAT_DELIMITER = "\n\n__PAPERLESS_CHAT_METADATA__"
+LOG = []
+
+tags = [
+    {"id": 1, "name": "Posteingang", "color": "#3b82f6", "is_inbox_tag": True},
+    {"id": 2, "name": "Rechnung", "color": "#e0b341", "is_inbox_tag": False},
+    {"id": 3, "name": "Versicherung", "color": "#7c5cbf", "is_inbox_tag": False},
+    {"id": 4, "name": "Steuer", "color": "#d9534f", "is_inbox_tag": False},
+    {"id": 5, "name": "Wohnung", "color": "#4c8c76", "is_inbox_tag": False},
+    {"id": 6, "name": "Gesundheit", "color": "#4f9aa8", "is_inbox_tag": False},
+]
+correspondents = [{"id": i, "name": n} for i, n in enumerate(
+    ["Stadtwerke Musterstadt", "HUK Versicherung", "Dr. Weber", "Muster GmbH", "Finanzamt", "Sparkasse", "Elektro Markt"], 1)]
+doc_types = [{"id": i, "name": n} for i, n in enumerate(["Rechnung", "Vertrag", "Bescheid", "Abrechnung", "Kontoauszug"], 1)]
+storage_paths = [{"id": 1, "name": "Privat", "path": "privat/{title}"}]
+custom_fields = [{"id": 1, "name": "Betrag", "data_type": "monetary"},
+                 {"id": 2, "name": "Bezahlt", "data_type": "boolean"}]
+saved_views = [{"id": 1, "name": "Rechnungen", "show_in_sidebar": True, "sort_field": "created",
+                "sort_reverse": True, "filter_rules": [{"rule_type": 6, "value": "2"}]}]
+
+base = json.load(open(os.path.join(HERE, "docs.json")))
+meta = [  # corr, type, tags, created
+    (1, 1, [1, 2], "2026-12-04"), (2, 1, [1, 3], "2026-12-01"), (3, 1, [1, 6, 2], "2026-12-03"),
+    (4, 4, [], "2026-11-28"), (None, 2, [5], "2024-03-01"), (5, 3, [4], "2026-07-15"),
+    (7, None, [], "2025-05-20"), (6, 5, [], "2026-11-30")]
+documents = []
+for i, (b, m) in enumerate(zip(base, meta), 1):
+    documents.append({
+        "id": i, "title": b["title"], "content": b["content"], "correspondent": m[0], "document_type": m[1],
+        "storage_path": None, "tags": m[2], "created": m[3], "added": "2026-12-%02dT10:%02d:00+01:00" % (min(i + 5, 28), i),
+        "modified": "2026-12-10T09:00:00+01:00", "archive_serial_number": (100 + i) if i % 3 == 0 else None,
+        "original_file_name": "scan_%d.pdf" % i, "archived_file_name": "%d.pdf" % i, "mime_type": "application/pdf",
+        "page_count": 1, "notes": [], "custom_fields": [{"field": 1, "value": "EUR84.20"}] if i == 1 else [],
+        "file": "%d" % i,
+    })
+notes = {1: [{"id": 1, "note": "Per Lastschrift bezahlt.", "created": "2026-12-05T08:00:00+01:00",
+              "user": {"id": 1, "username": "michael", "first_name": "", "last_name": ""}}]}
+documents[0]["notes"] = notes[1]
+tasks = {}
+next_id = [100]
+trash = []
+COLLECTIONS = {"tags": tags, "correspondents": correspondents, "document_types": doc_types,
+               "storage_paths": storage_paths, "saved_views": saved_views}
+documents[0]["versions"] = [
+    {"id": 1, "added": "2026-12-06T10:01:00+01:00", "version_label": None, "checksum": "a1b2", "is_root": True}]
+history = {1: [
+    {"id": 2, "timestamp": "2026-12-07T09:00:00+01:00", "action": "update",
+     "changes": {"title": ["Stromrechnung", "Stromrechnung Dezember 2026 (bezahlt)"],
+                 "tags": {"type": "m2m", "operation": "add", "objects": ["Rechnung"]}},
+     "actor": {"id": 1, "username": "michael"}},
+    {"id": 1, "timestamp": "2026-12-06T10:01:00+01:00", "action": "create",
+     "changes": {"title": [None, "Stromrechnung"]}, "actor": None}]}
+
+
+def new_task(seconds=1.0, after=None):
+    tid = str(uuid.uuid4())
+    tasks[tid] = {"task_id": tid, "status": "STARTED", "result": None, "related_document": None}
+
+    def run():
+        time.sleep(seconds)
+        if after:
+            after()
+        tasks[tid].update(status="SUCCESS", result="OK")
+    threading.Thread(target=run, daemon=True).start()
+    return tid
+
+
+def touch(d):
+    d["modified"] = time.strftime("%Y-%m-%dT%H:%M:%S+01:00")
+
+
+def move_to_trash(ids):
+    for d in [x for x in documents if x["id"] in ids]:
+        documents.remove(d)
+        trash.append({**d, "deleted_at": time.strftime("%Y-%m-%dT%H:%M:%S+01:00")})
+
+
+def with_counts(items, key):
+    out = []
+    for it in items:
+        c = sum(1 for d in documents if (it["id"] in d["tags"] if key == "tags" else d.get(key) == it["id"]))
+        out.append({**it, "document_count": c})
+    return out
+
+
+def page(results):
+    return {"count": len(results), "next": None, "previous": None, "results": results}
+
+
+def public(d):
+    return {k: v for k, v in d.items() if k != "file"}
+
+
+class H(BaseHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+    def _send(self, code, body=None, ctype="application/json", extra=None):
+        data = body if isinstance(body, bytes) else json.dumps(body).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("X-Api-Version", "9")
+        self.send_header("X-Version", "3.0.0-mock")
+        for k, v in (extra or {}).items():
+            self.send_header(k, v)
+        self.end_headers()
+        self.wfile.write(data)
+
+    def _auth(self):
+        if self.headers.get("Authorization") != "Token " + TOKEN:
+            self._send(401, {"detail": "Invalid token."})
+            return False
+        return True
+
+    def _json(self):
+        n = int(self.headers.get("Content-Length") or 0)
+        return json.loads(self.rfile.read(n) or b"{}")
+
+    def do_GET(self):
+        u = urlparse(self.path)
+        q = {k: v[0] for k, v in parse_qs(u.query).items()}
+        p = u.path
+        LOG.append("GET " + self.path)
+        if not self._auth():
+            return
+        if p == "/api/ui_settings/":
+            return self._send(200, {"user": {"id": 1, "username": "michael"},
+                                    "settings": {"ai_enabled": AI_ENABLED}, "permissions": []})
+        if p == "/api/tags/":
+            return self._send(200, page(with_counts(tags, "tags")))
+        if p == "/api/correspondents/":
+            return self._send(200, page(with_counts(correspondents, "correspondent")))
+        if p == "/api/document_types/":
+            return self._send(200, page(with_counts(doc_types, "document_type")))
+        if p == "/api/storage_paths/":
+            return self._send(200, page(with_counts(storage_paths, "storage_path")))
+        if p == "/api/custom_fields/":
+            return self._send(200, page(custom_fields))
+        if p == "/api/saved_views/":
+            return self._send(200, page(saved_views))
+        if p == "/api/statistics/":
+            return self._send(200, {"documents_total": len(documents),
+                                    "documents_inbox": sum(1 for d in documents if 1 in d["tags"])})
+        if p == "/api/documents/":
+            res = list(documents)
+            if q.get("is_in_inbox") in ("true", "1"):
+                res = [d for d in res if 1 in d["tags"]]
+            if "tags__id__all" in q:
+                ids = [int(x) for x in q["tags__id__all"].split(",")]
+                res = [d for d in res if all(i in d["tags"] for i in ids)]
+            if "tags__id__in" in q:
+                ids = [int(x) for x in q["tags__id__in"].split(",")]
+                res = [d for d in res if any(i in d["tags"] for i in ids)]
+            if "tags__id__none" in q:
+                ids = [int(x) for x in q["tags__id__none"].split(",")]
+                res = [d for d in res if not any(i in d["tags"] for i in ids)]
+            if "is_tagged" in q:
+                want = q["is_tagged"] in ("1", "true")
+                res = [d for d in res if bool(d["tags"]) == want]
+            for key, f in (("correspondent__id__none", "correspondent"), ("document_type__id__none", "document_type"),
+                           ("storage_path__id__none", "storage_path")):
+                if key in q:
+                    ids = [int(x) for x in q[key].split(",")]
+                    res = [d for d in res if d[f] not in ids]
+            for key, f, op in (("created__date__gt", "created", ">"), ("created__date__lt", "created", "<"),
+                               ("added__date__gt", "added", ">"), ("added__date__lt", "added", "<")):
+                if key in q:
+                    res = [d for d in res if (d[f][:10] > q[key] if op == ">" else d[f][:10] < q[key])]
+            if "archive_serial_number__isnull" in q:
+                want = q["archive_serial_number__isnull"] in ("1", "true")
+                res = [d for d in res if (d["archive_serial_number"] is None) == want]
+            if "more_like_id" in q:
+                res = [d for d in res if d["id"] != int(q["more_like_id"])][:3]
+            for key, f in (("correspondent__id__in", "correspondent"), ("document_type__id__in", "document_type"),
+                           ("storage_path__id__in", "storage_path")):
+                if key in q:
+                    ids = [int(x) for x in q[key].split(",")]
+                    res = [d for d in res if d[f] in ids]
+            term = q.get("query") or q.get("title_content")
+            if term:
+                t = term.lower()
+                res = [dict(d, __search_hit__={"score": 1, "highlights": re.sub(
+                    "(?i)(" + re.escape(term) + ")", r'<span class="match">\1</span>', d["content"].replace("\n", " ")), "rank": 0})
+                       for d in res if t in (d["title"] + d["content"]).lower()]
+            o = q.get("ordering", "-created")
+            key = o.lstrip("-").replace("correspondent__name", "correspondent")
+            res.sort(key=lambda d: (d.get(key) is None, str(d.get(key) or "")), reverse=o.startswith("-"))
+            return self._send(200, page([public(d) for d in res]))
+        m = re.match(r"^/api/documents/(\d+)/(thumb|preview|download|suggestions|ai_suggestions|notes)?/?$", p)
+        if m:
+            d = next((x for x in documents if x["id"] == int(m.group(1))), None)
+            if not d:
+                return self._send(404, {"detail": "Not found."})
+            kind = m.group(2)
+            if kind is None:
+                return self._send(200, public(d))
+            if kind == "thumb":
+                return self._send(200, open(os.path.join(HERE, "files", d["file"] + ".png"), "rb").read(), "image/png")
+            if kind in ("preview", "download"):
+                return self._send(200, open(os.path.join(HERE, "files", d["file"] + ".pdf"), "rb").read(), "application/pdf")
+            if kind == "suggestions":
+                return self._send(200, {"correspondents": [d["correspondent"] or 4], "document_types": [1], "tags": [2, 4],
+                                        "storage_paths": [1], "dates": ["2026-12-02"]})
+            if kind == "ai_suggestions":
+                if not AI_ENABLED:
+                    return self._send(400, b"AI is required for this feature", "text/plain")
+                time.sleep(1.2)
+                return self._send(200, {"title": "Stromabrechnung Dezember 2026 – Stadtwerke",
+                                        "tags": [2], "suggested_tags": ["Energie"],
+                                        "correspondents": [1], "suggested_correspondents": [],
+                                        "document_types": [], "suggested_document_types": ["Jahresabrechnung"],
+                                        "storage_paths": [1], "suggested_storage_paths": [],
+                                        "dates": ["2026-12-04"]})
+            if kind == "notes":
+                return self._send(200, notes.get(d["id"], []))
+        if p == "/api/trash/":
+            return self._send(200, page([public(d) for d in trash]))
+        m = re.match(r"^/api/documents/(\d+)/(history|metadata)/$", p)
+        if m:
+            i = int(m.group(1))
+            d = next((x for x in documents if x["id"] == i), None)
+            if m.group(2) == "history":
+                return self._send(200, history.get(i, [{"id": 1, "timestamp": d["added"], "action": "create",
+                                                         "changes": {}, "actor": None}]))
+            return self._send(200, {"original_checksum": "9a0364b9e99bb480dd25e1f0284c8555", "original_size": 18234,
+                                    "original_mime_type": "application/pdf", "media_filename": "%07d.pdf" % i,
+                                    "has_archive_version": True, "original_metadata": [
+                                        {"namespace": "x", "prefix": "pdf", "key": "Producer", "value": "Scanner 2000"}],
+                                    "archive_checksum": "c0ffee", "archive_size": 20111,
+                                    "archive_media_filename": "%07d.pdf" % i, "lang": "de"})
+        if p == "/api/tasks/":
+            t = tasks.get(q.get("task_id"))
+            return self._send(200, [t] if t else [])
+        if p == "/api/search/":
+            t = q.get("query", "").lower()
+            return self._send(200, {
+                "documents": [public(d) for d in documents if t in d["title"].lower()][:5],
+                "tags": [x for x in tags if t in x["name"].lower()],
+                "correspondents": [x for x in correspondents if t in x["name"].lower()],
+                "document_types": [x for x in doc_types if t in x["name"].lower()],
+                "storage_paths": []})
+        self._send(404, {"detail": "Not found."})
+
+    def do_POST(self):
+        u = urlparse(self.path)
+        p = u.path
+        LOG.append("POST " + self.path)
+        if p == "/api/token/":
+            b = self._json()
+            if b.get("username") == "michael" and b.get("password") == "geheim":
+                return self._send(200, {"token": TOKEN})
+            return self._send(400, {"non_field_errors": ["Unable to log in."]})
+        if not self._auth():
+            return
+        if p == "/api/documents/post_document/":
+            n = int(self.headers.get("Content-Length") or 0)
+            raw = self.rfile.read(n)
+            msg = BytesParser(policy=email_default).parsebytes(
+                b"Content-Type: " + self.headers["Content-Type"].encode() + b"\r\n\r\n" + raw)
+            fields = {}; tag_ids = []; data = b""; filename = "upload"
+            for part in msg.iter_parts():
+                name = part.get_param("name", header="content-disposition")
+                if name == "document":
+                    filename = part.get_filename() or "upload"; data = part.get_payload(decode=True) or b""
+                elif name == "tags":
+                    tag_ids.append(int(part.get_content().strip()))
+                else:
+                    fields[name] = part.get_content().strip()
+            tid = str(uuid.uuid4())
+            tasks[tid] = {"task_id": tid, "status": "STARTED", "result": None, "related_document": None}
+            title = fields.get("title") or os.path.splitext(filename)[0]
+            LOG.append("  upload %s (%d bytes) fields=%s tags=%s" % (filename, len(data), fields, tag_ids))
+
+            def finish():
+                time.sleep(2.5)
+                if "duplicate" in filename:
+                    tasks[tid].update(status="FAILURE", result="%s: Not consuming %s: It is a duplicate of Stromrechnung (#1)." % (filename, filename))
+                    return
+                nid = next_id[0]; next_id[0] += 1
+                documents.append({**documents[0], "id": nid, "title": title, "tags": tag_ids or [1], "correspondent": None,
+                                  "document_type": None, "notes": [], "custom_fields": [], "added": "2026-12-14T12:00:00+01:00",
+                                  "created": "2026-12-14", "original_file_name": filename, "file": "1"})
+                tasks[tid].update(status="SUCCESS", result="Success. New document id %d created" % nid, related_document=nid)
+            threading.Thread(target=finish, daemon=True).start()
+            return self._send(200, tid)
+        if p == "/api/documents/chat/":
+            if not AI_ENABLED:
+                return self._send(400, b"AI is required for this feature", "text/plain")
+            b = self._json()
+            LOG.append("  chat " + json.dumps(b))
+            doc_id = b.get("document_id")
+            if doc_id:
+                d = next(x for x in documents if x["id"] == doc_id)
+                answer = ("Das Dokument **%s** ist eine Rechnung.\n\n- Betrag: siehe Inhalt\n- Absender: %s\n\n"
+                          "Es ist *keine* Aktion nötig." % (d["title"], d["content"].split("\n")[0]))
+                refs = [{"id": d["id"], "title": d["title"]}]
+            else:
+                answer = ("Deine letzte Stromrechnung stammt von den **Stadtwerken Musterstadt** und beträgt "
+                          "**84,20 EUR** (Rechnung Nr. 2026-1204 vom 4. Dezember 2026).\n\n"
+                          "Weitere passende Dokumente:\n- Kontoauszug 11/2026\n- Lohnabrechnung November")
+                refs = [{"id": 1, "title": documents[0]["title"]}, {"id": 8, "title": "Kontoauszug 11/2026"}]
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream")
+            self.send_header("X-Api-Version", "9")
+            self.end_headers()
+            words = re.findall(r"\S+\s*", answer)
+            for w in words:
+                self.wfile.write(w.encode()); self.wfile.flush(); time.sleep(0.04)
+            self.wfile.write((CHAT_DELIMITER + json.dumps({"references": refs}, separators=(",", ":"))).encode())
+            self.wfile.flush()
+            return
+        if p == "/api/documents/bulk_edit/":
+            b = self._json()
+            LOG.append("  bulk " + json.dumps(b))
+            for d in documents:
+                if d["id"] in b["documents"]:
+                    pr = b["parameters"]
+                    if b["method"] == "modify_tags":
+                        d["tags"] = [t for t in d["tags"] if t not in pr["remove_tags"]] + [t for t in pr["add_tags"] if t not in d["tags"]]
+                    elif b["method"] == "set_correspondent":
+                        d["correspondent"] = pr["correspondent"]
+                    elif b["method"] == "set_document_type":
+                        d["document_type"] = pr["document_type"]
+            if b["method"] == "delete":
+                move_to_trash(b["documents"])
+            return self._send(200, {"result": "OK"})
+        m = re.match(r"^/api/documents/(\d+)/notes/$", p)
+        if m:
+            i = int(m.group(1))
+            notes.setdefault(i, []).append({"id": int(time.time()), "note": self._json()["note"],
+                                            "created": "2026-12-14T12:00:00+01:00", "user": {"id": 1, "username": "michael"}})
+            return self._send(200, notes[i])
+        m = re.match(r"^/api/(tags|correspondents|document_types|storage_paths|saved_views)/$", p)
+        if m:
+            coll = COLLECTIONS[m.group(1)]
+            b = self._json()
+            LOG.append("  create " + json.dumps(b))
+            if any(x["name"] == b.get("name") for x in coll):
+                return self._send(400, {"error": ["Object violates owner / name unique constraint"]})
+            o = {**b, "id": max([x["id"] for x in coll] + [0]) + 1}
+            if m.group(1) == "tags":
+                o.setdefault("color", "#888888"); o.setdefault("is_inbox_tag", False)
+            coll.append(o)
+            return self._send(201, o)
+        if p == "/api/documents/delete/":
+            b = self._json(); move_to_trash(b["documents"])
+            return self._send(200, {"result": "OK", "task_id": new_task(0.2)})
+        if p in ("/api/documents/rotate/", "/api/documents/reprocess/", "/api/documents/remove_password/"):
+            b = self._json(); LOG.append("  op %s %s" % (p, json.dumps(b)))
+            targets = [d for d in documents if d["id"] in b["documents"]]
+            return self._send(200, {"result": "OK", "task_id": new_task(1.0, lambda: [touch(d) for d in targets])})
+        if p == "/api/documents/edit_pdf/":
+            b = self._json(); LOG.append("  edit_pdf " + json.dumps(b))
+            src = next(d for d in documents if d["id"] == b["documents"][0])
+            n_docs = max(op.get("doc", 0) for op in b["operations"]) + 1
+
+            def done():
+                if b.get("update_document"):
+                    touch(src); src["page_count"] = len(b["operations"])
+                else:
+                    for k in range(n_docs):
+                        nid = next_id[0]; next_id[0] += 1
+                        documents.append({**src, "id": nid, "title": "%s (Teil %d)" % (src["title"], k + 1),
+                                          "added": "2026-12-14T12:00:00+01:00", "notes": [], "versions": []})
+                    if b.get("delete_original"):
+                        move_to_trash([src["id"]])
+            return self._send(200, {"result": "OK", "task_id": new_task(1.0, done)})
+        if p == "/api/documents/merge/":
+            b = self._json(); LOG.append("  merge " + json.dumps(b))
+            src = next(d for d in documents if d["id"] == (b.get("metadata_document_id") or b["documents"][0]))
+
+            def done():
+                nid = next_id[0]; next_id[0] += 1
+                documents.append({**src, "id": nid, "title": src["title"] + " (zusammengefügt)",
+                                  "added": "2026-12-14T12:00:00+01:00", "notes": [], "versions": []})
+                if b.get("delete_originals"):
+                    move_to_trash(b["documents"])
+            return self._send(200, {"result": "OK", "task_id": new_task(1.0, done)})
+        if p == "/api/documents/bulk_download/":
+            b = self._json(); buf = io.BytesIO()
+            with zipfile.ZipFile(buf, "w") as z:
+                for d in documents:
+                    if d["id"] in b["documents"]:
+                        z.write(os.path.join(HERE, "files", d["file"] + ".pdf"), "%s.pdf" % d["title"])
+            return self._send(200, buf.getvalue(), "application/zip")
+        if p == "/api/trash/":
+            b = self._json(); ids = b.get("documents")
+            if b["action"] == "restore":
+                for d in [x for x in trash if x["id"] in ids]:
+                    trash.remove(d); d.pop("deleted_at", None); documents.append(d)
+            else:
+                trash[:] = [] if ids is None else [x for x in trash if x["id"] not in ids]
+            return self._send(200, {"result": "OK"})
+        m = re.match(r"^/api/documents/(\d+)/update_version/$", p)
+        if m:
+            d = next(x for x in documents if x["id"] == int(m.group(1)))
+            n = int(self.headers.get("Content-Length") or 0); raw = self.rfile.read(n)
+            label = None
+            mm = re.search(rb'name="version_label"\r\n\r\n(.*?)\r\n', raw)
+            if mm:
+                label = mm.group(1).decode()
+
+            def done():
+                vs = d.setdefault("versions", [])
+                vs.insert(0, {"id": next_id[0], "added": time.strftime("%Y-%m-%dT%H:%M:%S+01:00"),
+                              "version_label": label, "checksum": "ff", "is_root": False})
+                next_id[0] += 1; touch(d)
+            return self._send(200, new_task(1.0, done))
+        self._send(404, {"detail": "Not found."})
+
+    def do_PATCH(self):
+        LOG.append("PATCH " + self.path)
+        if not self._auth():
+            return
+        p = urlparse(self.path).path
+        m = re.match(r"^/api/(tags|correspondents|document_types|storage_paths|saved_views)/(\d+)/$", p)
+        if m:
+            o = next((x for x in COLLECTIONS[m.group(1)] if x["id"] == int(m.group(2))), None)
+            if not o:
+                return self._send(404, {"detail": "Not found."})
+            b = self._json(); LOG.append("  patch " + json.dumps(b)); o.update(b)
+            return self._send(200, o)
+        m = re.match(r"^/api/documents/(\d+)/versions/(\d+)/$", p)
+        if m:
+            d = next(x for x in documents if x["id"] == int(m.group(1)))
+            v = next(x for x in d["versions"] if x["id"] == int(m.group(2)))
+            v["version_label"] = self._json().get("version_label")
+            return self._send(200, v)
+        m = re.match(r"^/api/documents/(\d+)/$", p)
+        d = next((x for x in documents if m and x["id"] == int(m.group(1))), None)
+        if not d:
+            return self._send(404, {"detail": "Not found."})
+        b = self._json()
+        LOG.append("  patch " + json.dumps(b))
+        d.update(b)
+        d["modified"] = time.strftime("%Y-%m-%dT%H:%M:%S+01:00")
+        self._send(200, public(d))
+
+    def do_DELETE(self):
+        LOG.append("DELETE " + self.path)
+        if not self._auth():
+            return
+        p = urlparse(self.path).path
+        m = re.match(r"^/api/documents/(\d+)/$", p)
+        if m:
+            move_to_trash([int(m.group(1))])
+            return self._send(204, b"")
+        m = re.match(r"^/api/(tags|correspondents|document_types|storage_paths|saved_views)/(\d+)/$", p)
+        if m:
+            coll = COLLECTIONS[m.group(1)]; i = int(m.group(2))
+            coll[:] = [x for x in coll if x["id"] != i]
+            key = {"tags": "tags", "correspondents": "correspondent", "document_types": "document_type",
+                   "storage_paths": "storage_path"}.get(m.group(1))
+            for d in documents:
+                if key == "tags":
+                    d["tags"] = [t for t in d["tags"] if t != i]
+                elif key and d.get(key) == i:
+                    d[key] = None
+            return self._send(204, b"")
+        m = re.match(r"^/api/documents/(\d+)/versions/(\d+)/$", p)
+        if m:
+            d = next(x for x in documents if x["id"] == int(m.group(1)))
+            d["versions"] = [v for v in d["versions"] if v["id"] != int(m.group(2))]
+            return self._send(204, b"")
+        self._send(404, {})
+
+
+if __name__ == "__main__":
+    port = int(sys.argv[1]) if len(sys.argv) > 1 else 8765
+    srv = ThreadingHTTPServer(("127.0.0.1", port), H)
+
+    def dump():
+        while True:
+            time.sleep(1)
+            if LOG:
+                with open(os.path.join(HERE, "requests.log"), "a") as f:
+                    while LOG:
+                        f.write(LOG.pop(0) + "\n")
+    threading.Thread(target=dump, daemon=True).start()
+    srv.serve_forever()

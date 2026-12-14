@@ -1,0 +1,857 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:pdfrx/pdfrx.dart';
+
+import '../../core/api/models.dart';
+import '../../core/api/paperless_client.dart';
+import '../../core/state/chat.dart';
+import '../../core/state/documents.dart';
+import '../../core/state/metadata.dart';
+import '../../core/state/session.dart';
+import '../../design/theme.dart';
+import '../../l10n/strings.dart';
+import '../../shared/pickers.dart';
+import '../../shared/widgets.dart';
+import '../chat/chat_panel.dart';
+import 'document_actions.dart';
+import 'document_info.dart';
+import 'filter_bar.dart';
+import 'metadata_editor.dart';
+
+/// Rechte Seite: nichts gewählt → Hinweis, ein Dokument → Vorschau +
+/// Inspektor, mehrere → Massenbearbeitung.
+class DetailPane extends ConsumerWidget {
+  /// Bei schmalem Fenster: Zurück zur Liste.
+  final VoidCallback? onBack;
+  const DetailPane({super.key, this.onBack});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = context.s;
+    final sel = ref.watch(selectionProvider);
+    final surfaces = Surfaces.of(context);
+    Widget body;
+    if (sel.ids.isEmpty) {
+      body = Column(
+        children: [
+          SizedBox(height: kTitlebarInset),
+          Expanded(
+            child: EmptyState(
+              icon: Icons.description_outlined,
+              title: s.nothingSelected,
+              message: s.nothingSelectedSub,
+            ),
+          ),
+        ],
+      );
+    } else if (sel.ids.length > 1) {
+      body = BulkPanel(ids: sel.ids.toList());
+    } else {
+      body = DocumentDetail(
+        key: ValueKey(sel.single),
+        id: sel.single!,
+        onBack: onBack,
+      );
+    }
+    return ColoredBox(color: surfaces.canvas, child: body);
+  }
+}
+
+class DocumentDetail extends ConsumerWidget {
+  final int id;
+  final VoidCallback? onBack;
+  const DocumentDetail({super.key, required this.id, this.onBack});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = context.s;
+    final async = ref.watch(documentProvider(id));
+    // Solange das volle Dokument lädt: Eintrag aus der Liste zeigen.
+    final fromList = ref
+        .watch(documentListProvider)
+        .value
+        ?.items
+        .where((d) => d.id == id)
+        .firstOrNull;
+    final doc = async.value ?? fromList;
+    if (doc == null) {
+      return async.hasError
+          ? EmptyState(
+              icon: Icons.error_outline,
+              title: s.loadFailed,
+              message: errorText(s, async.error!),
+              action: OutlinedButton(
+                onPressed: () => ref.invalidate(documentProvider(id)),
+                child: Text(s.retry),
+              ),
+            )
+          : const Center(child: CircularProgressIndicator(strokeWidth: 2));
+    }
+    final layout = ref.watch(layoutProvider);
+    final surfaces = Surfaces.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _DetailHeader(doc: doc, onBack: onBack),
+        Divider(height: 1, color: surfaces.hairline),
+        Expanded(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(child: _Preview(doc: doc)),
+              if (layout.inspector) ...[
+                VerticalDivider(width: 1, color: surfaces.hairline),
+                SizedBox(
+                  width: kInspectorWidth,
+                  child: ColoredBox(
+                    color: surfaces.inspector,
+                    // Bis das volle Dokument da ist, nicht bearbeiten (sonst
+                    // fehlen Inhalt/benutzerdefinierte Felder).
+                    child: async.value == null
+                        ? const Center(
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : _Inspector(doc: async.value!),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _DetailHeader extends ConsumerWidget {
+  final Document doc;
+  final VoidCallback? onBack;
+  const _DetailHeader({required this.doc, this.onBack});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = context.s;
+    final meta = ref.watch(metaProvider);
+    final layout = ref.watch(layoutProvider);
+    final surfaces = Surfaces.of(context);
+    final t = Theme.of(context).textTheme;
+    final actions = DocumentActions(context, ref);
+    final inInbox = doc.tags.any(meta.inboxTagIds.contains);
+    final corr = namedLabel(meta, NamedKind.correspondent, doc.correspondent);
+    final type = namedLabel(meta, NamedKind.documentType, doc.documentType);
+    final sub = [?corr, ?type, formatDate(context, doc.created)].join(' · ');
+
+    return Container(
+      color: surfaces.inspector,
+      padding: EdgeInsets.fromLTRB(
+        onBack != null ? 6 : 18,
+        kTitlebarInset + 8,
+        10,
+        10,
+      ),
+      child: Row(
+        children: [
+          if (onBack != null)
+            ToolButton(
+              icon: Icons.arrow_back,
+              tooltip: s.back,
+              onPressed: onBack,
+            ),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  doc.title.isEmpty ? '#${doc.id}' : doc.title,
+                  style: t.titleMedium,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  sub,
+                  style: t.bodySmall,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          ),
+          if (inInbox) ...[
+            FilledButton.tonalIcon(
+              onPressed: () => actions.markDone([doc.id]),
+              icon: const Icon(Icons.check, size: 17),
+              label: Text('${s.done}  E'),
+              style: FilledButton.styleFrom(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
+          ],
+          ToolButton(
+            icon: Icons.open_in_new,
+            tooltip: s.openWithSystem,
+            onPressed: () => actions.openWithSystem(doc),
+          ),
+          MenuAnchor(
+            builder: (_, c, _) => ToolButton(
+              icon: Icons.download_outlined,
+              tooltip: s.download,
+              onPressed: () => c.isOpen ? c.close() : c.open(),
+            ),
+            menuChildren: [
+              MenuItemButton(
+                leadingIcon: const Icon(
+                  Icons.picture_as_pdf_outlined,
+                  size: 17,
+                ),
+                onPressed: () => actions.saveAs(doc),
+                child: Text(s.downloadArchived),
+              ),
+              MenuItemButton(
+                leadingIcon: const Icon(
+                  Icons.insert_drive_file_outlined,
+                  size: 17,
+                ),
+                onPressed: () => actions.saveAs(doc, original: true),
+                child: Text(s.downloadOriginal),
+              ),
+            ],
+          ),
+          MenuAnchor(
+            builder: (_, c, _) => ToolButton(
+              icon: Icons.more_horiz,
+              tooltip: s.more,
+              onPressed: () => c.isOpen ? c.close() : c.open(),
+            ),
+            menuChildren: [
+              MenuItemButton(
+                leadingIcon: const Icon(Icons.public, size: 17),
+                onPressed: () => actions.openInBrowser(doc.id),
+                child: Text(s.openInBrowser),
+              ),
+              MenuItemButton(
+                leadingIcon: const Icon(Icons.join_inner, size: 17),
+                onPressed: () => showSimilar(ref, doc.id),
+                child: Text(s.similarDocuments),
+              ),
+              const Divider(),
+              if (doc.isPdfPreview) ...[
+                MenuItemButton(
+                  leadingIcon: const Icon(Icons.rotate_left, size: 17),
+                  onPressed: () => actions.rotate([doc.id], 270),
+                  child: Text(s.rotateLeft),
+                ),
+                MenuItemButton(
+                  leadingIcon: const Icon(Icons.rotate_right, size: 17),
+                  onPressed: () => actions.rotate([doc.id], 90),
+                  child: Text(s.rotateRight),
+                ),
+                MenuItemButton(
+                  leadingIcon: const Icon(
+                    Icons.auto_stories_outlined,
+                    size: 17,
+                  ),
+                  onPressed: () => actions.editPages(doc),
+                  child: Text(s.editPages),
+                ),
+                MenuItemButton(
+                  leadingIcon: const Icon(Icons.lock_open_outlined, size: 17),
+                  onPressed: () => actions.removePassword(doc),
+                  child: Text(s.removePassword),
+                ),
+              ],
+              MenuItemButton(
+                leadingIcon: const Icon(
+                  Icons.document_scanner_outlined,
+                  size: 17,
+                ),
+                onPressed: () => actions.reprocess([doc.id]),
+                child: Text(s.reprocess),
+              ),
+              if (doc.versions.isNotEmpty)
+                MenuItemButton(
+                  leadingIcon: const Icon(Icons.upload_file_outlined, size: 17),
+                  onPressed: () => actions.uploadVersion(doc),
+                  child: Text(s.uploadVersion),
+                ),
+              const Divider(),
+              MenuItemButton(
+                leadingIcon: const Icon(Icons.refresh, size: 17),
+                onPressed: () {
+                  ref.invalidate(documentProvider(doc.id));
+                  ref.invalidate(suggestionsProvider(doc.id));
+                  ref.invalidate(notesProvider(doc.id));
+                },
+                child: Text(s.reload),
+              ),
+              const Divider(),
+              MenuItemButton(
+                leadingIcon: Icon(
+                  Icons.delete_outline,
+                  size: 17,
+                  color: Theme.of(context).colorScheme.error,
+                ),
+                onPressed: () => actions.delete([doc.id]),
+                child: Text(
+                  s.delete,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(width: 2),
+          ToolButton(
+            icon: Icons.view_sidebar_outlined,
+            tooltip: '${s.inspector} (${modKey}I)',
+            active: layout.inspector,
+            onPressed: () =>
+                ref.read(layoutProvider.notifier).toggleInspector(),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Preview extends ConsumerWidget {
+  final Document doc;
+  const _Preview({required this.doc});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final client = ref.watch(clientProvider);
+    final surfaces = Surfaces.of(context);
+    final version = ref.watch(previewVersionProvider(doc.id));
+    final url = client.previewUrl(doc.id, version: version);
+    final key = ValueKey(
+      '${doc.id}-${doc.modified?.millisecondsSinceEpoch}-$version',
+    );
+
+    if (version != null) {
+      final v = doc.versions.where((x) => x.id == version).firstOrNull;
+      final s = context.s;
+      final label =
+          v?.label ?? (v?.isRoot ?? false ? s.originalVersion : '#$version');
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          MaterialBanner(
+            content: Text(s.viewingVersion(label)),
+            leading: const Icon(Icons.history),
+            actions: [
+              TextButton(
+                onPressed: () =>
+                    ref.read(previewVersionProvider(doc.id).notifier).set(null),
+                child: Text(s.backToCurrent),
+              ),
+            ],
+          ),
+          Expanded(child: _pdf(context, client, url, key, surfaces)),
+        ],
+      );
+    }
+    if (doc.isPdfPreview) return _pdf(context, client, url, key, surfaces);
+    return _other(context, client, url, key, surfaces);
+  }
+
+  Widget _pdf(
+    BuildContext context,
+    PaperlessClient client,
+    String url,
+    Key key,
+    Surfaces surfaces,
+  ) {
+    return PdfViewer.uri(
+      Uri.parse(url),
+      key: key,
+      headers: client.imageHeaders,
+      params: PdfViewerParams(
+        backgroundColor: surfaces.canvas,
+        pageDropShadow: BoxShadow(
+          color: Colors.black.withValues(alpha: 0.18),
+          blurRadius: 8,
+          offset: const Offset(0, 2),
+        ),
+        loadingBannerBuilder: (_, _, _) =>
+            const Center(child: CircularProgressIndicator(strokeWidth: 2)),
+        errorBannerBuilder: (_, error, _, _) => EmptyState(
+          icon: Icons.broken_image_outlined,
+          title: context.s.previewFailed,
+          message: '$error',
+        ),
+      ),
+    );
+  }
+
+  Widget _other(
+    BuildContext context,
+    PaperlessClient client,
+    String url,
+    Key key,
+    Surfaces surfaces,
+  ) {
+    if (doc.isImage) {
+      return InteractiveViewer(
+        key: key,
+        maxScale: 6,
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Image.network(url, headers: client.imageHeaders),
+          ),
+        ),
+      );
+    }
+    // Text, Office ohne Archiv-PDF …: OCR-Inhalt anzeigen.
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(24),
+      child: Container(
+        padding: const EdgeInsets.all(24),
+        color: surfaces.list,
+        child: SelectableText(
+          doc.content,
+          style: const TextStyle(fontSize: 13, height: 1.5),
+        ),
+      ),
+    );
+  }
+}
+
+class _Inspector extends ConsumerWidget {
+  final Document doc;
+  const _Inspector({required this.doc});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = context.s;
+    final notes =
+        ref.watch(notesProvider(doc.id)).value?.length ?? doc.notesCount;
+    final ai = ref.watch(aiEnabledProvider);
+    return DefaultTabController(
+      length: ai ? 5 : 4,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TabBar(
+            isScrollable: true,
+            tabAlignment: TabAlignment.start,
+            labelPadding: const EdgeInsets.symmetric(horizontal: 10),
+            labelStyle: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+            ),
+            unselectedLabelStyle: const TextStyle(fontSize: 13),
+            dividerColor: Surfaces.of(context).hairline,
+            tabs: [
+              Tab(height: 38, text: s.details),
+              Tab(
+                height: 38,
+                text: notes > 0 ? '${s.notes} ($notes)' : s.notes,
+              ),
+              Tab(height: 38, text: s.content),
+              Tab(height: 38, text: s.info),
+              if (ai)
+                Tab(
+                  height: 38,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.auto_awesome, size: 14),
+                      const SizedBox(width: 4),
+                      Text(s.chatTab),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+          Expanded(
+            child: TabBarView(
+              children: [
+                MetadataEditor(doc: doc),
+                _NotesTab(docId: doc.id),
+                SingleChildScrollView(
+                  padding: const EdgeInsets.all(16),
+                  child: SelectableText(
+                    doc.content.isEmpty ? s.noContent : doc.content,
+                    style: const TextStyle(fontSize: 12.5, height: 1.5),
+                  ),
+                ),
+                DocumentInfoTab(doc: doc),
+                if (ai) ChatPanel(documentId: doc.id, compact: true),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _NotesTab extends ConsumerStatefulWidget {
+  final int docId;
+  const _NotesTab({required this.docId});
+
+  @override
+  ConsumerState<_NotesTab> createState() => _NotesTabState();
+}
+
+class _NotesTabState extends ConsumerState<_NotesTab> {
+  final _ctrl = TextEditingController();
+  bool _busy = false;
+
+  Future<void> _add() async {
+    final text = _ctrl.text.trim();
+    if (text.isEmpty) return;
+    setState(() => _busy = true);
+    try {
+      await ref.read(clientProvider).addNote(widget.docId, text);
+      _ctrl.clear();
+      ref.invalidate(notesProvider(widget.docId));
+    } catch (e) {
+      if (mounted) showMessage(context, errorText(context.s, e), error: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _delete(Note n) async {
+    final s = context.s;
+    final ok = await confirm(
+      context,
+      title: s.deleteNote,
+      message: n.text,
+      action: s.delete,
+      destructive: true,
+    );
+    if (!ok) return;
+    try {
+      await ref.read(clientProvider).deleteNote(widget.docId, n.id);
+      ref.invalidate(notesProvider(widget.docId));
+    } catch (e) {
+      if (mounted) showMessage(context, errorText(s, e), error: true);
+    }
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.s;
+    final surfaces = Surfaces.of(context);
+    final notes = ref.watch(notesProvider(widget.docId));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              TextField(
+                controller: _ctrl,
+                minLines: 2,
+                maxLines: 6,
+                style: const TextStyle(fontSize: 13),
+                decoration: InputDecoration(hintText: s.newNote),
+              ),
+              const SizedBox(height: 8),
+              FilledButton.tonal(
+                onPressed: _busy ? null : _add,
+                child: Text(s.addNote),
+              ),
+            ],
+          ),
+        ),
+        Divider(height: 1, color: surfaces.hairline),
+        Expanded(
+          child: notes.when(
+            loading: () =>
+                const Center(child: CircularProgressIndicator(strokeWidth: 2)),
+            error: (e, _) => EmptyState(
+              icon: Icons.error_outline,
+              title: s.loadFailed,
+              message: errorText(s, e),
+            ),
+            data: (list) => list.isEmpty
+                ? EmptyState(
+                    icon: Icons.sticky_note_2_outlined,
+                    title: s.noNotes,
+                  )
+                : ListView.separated(
+                    padding: const EdgeInsets.all(12),
+                    itemCount: list.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 8),
+                    itemBuilder: (_, i) {
+                      final n = list[i];
+                      return Container(
+                        padding: const EdgeInsets.fromLTRB(12, 10, 6, 10),
+                        decoration: BoxDecoration(
+                          color: surfaces.list,
+                          borderRadius: BorderRadius.circular(kRadius),
+                          border: Border.all(color: surfaces.hairline),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    [
+                                      ?n.user,
+                                      formatDateTime(context, n.created),
+                                    ].join(' · '),
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: surfaces.muted,
+                                    ),
+                                  ),
+                                ),
+                                InkWell(
+                                  onTap: () => _delete(n),
+                                  borderRadius: BorderRadius.circular(10),
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(3),
+                                    child: Icon(
+                                      Icons.delete_outline,
+                                      size: 15,
+                                      color: surfaces.muted,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 4),
+                            SelectableText(
+                              n.text,
+                              style: const TextStyle(fontSize: 13),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Mehrere Dokumente gewählt: gemeinsame Aktionen.
+class BulkPanel extends ConsumerWidget {
+  final List<int> ids;
+  const BulkPanel({super.key, required this.ids});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = context.s;
+    final t = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
+    final meta = ref.watch(metaProvider);
+    final actions = DocumentActions(context, ref);
+    final docs =
+        ref
+            .watch(documentListProvider)
+            .value
+            ?.items
+            .where((d) => ids.contains(d.id))
+            .toList() ??
+        [];
+
+    Widget action(
+      IconData icon,
+      String label,
+      VoidCallback onTap, {
+      Color? color,
+    }) => SizedBox(
+      width: 300,
+      child: OutlinedButton.icon(
+        onPressed: onTap,
+        icon: Icon(icon, size: 18, color: color),
+        label: Align(
+          alignment: Alignment.centerLeft,
+          child: Text(label, style: TextStyle(color: color)),
+        ),
+        style: OutlinedButton.styleFrom(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+        ),
+      ),
+    );
+
+    return Column(
+      children: [
+        SizedBox(height: kTitlebarInset),
+        Expanded(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SizedBox(
+                    height: 120,
+                    width: 200,
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        for (var i = docs.take(3).length - 1; i >= 0; i--)
+                          Transform.translate(
+                            offset: Offset((i - 1) * 26.0, i * -4.0),
+                            child: Transform.rotate(
+                              angle: (i - 1) * 0.08,
+                              child: DocThumb(
+                                docs[i].id,
+                                width: 78,
+                                height: 104,
+                                radius: 6,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(s.nDocumentsSelected(ids.length), style: t.titleMedium),
+                  const SizedBox(height: 20),
+                  if (meta.inboxTagIds.isNotEmpty) ...[
+                    action(
+                      Icons.check,
+                      s.markDone,
+                      () => actions.markDone(ids),
+                    ),
+                    const SizedBox(height: 8),
+                  ],
+                  action(Icons.sell_outlined, s.addTags, () async {
+                    final r = await pickTags(context, ref, {});
+                    if (r != null && r.isNotEmpty) {
+                      actions.bulk(ids, 'modify_tags', {
+                        'add_tags': r.toList(),
+                        'remove_tags': <int>[],
+                      });
+                    }
+                  }),
+                  const SizedBox(height: 8),
+                  action(Icons.label_off_outlined, s.removeTags, () async {
+                    final present = docs.expand((d) => d.tags).toSet();
+                    final r = await showSearchPicker(
+                      context,
+                      title: s.removeTags,
+                      multi: true,
+                      selected: {},
+                      entries: [
+                        for (final t in meta.tagList.where(
+                          (t) => present.contains(t.id),
+                        ))
+                          PickerEntry(t.id, t.name, color: t.color),
+                      ],
+                    );
+                    if (r != null && r.isNotEmpty) {
+                      actions.bulk(ids, 'modify_tags', {
+                        'add_tags': <int>[],
+                        'remove_tags': r.toList(),
+                      });
+                    }
+                  }),
+                  const SizedBox(height: 8),
+                  action(Icons.person_outline, s.setCorrespondent, () async {
+                    final r = await pickNamed(
+                      context,
+                      ref,
+                      NamedKind.correspondent,
+                      null,
+                    );
+                    if (r != null)
+                      actions.bulk(ids, 'set_correspondent', {
+                        'correspondent': r.id,
+                      });
+                  }),
+                  const SizedBox(height: 8),
+                  action(
+                    Icons.description_outlined,
+                    s.setDocumentType,
+                    () async {
+                      final r = await pickNamed(
+                        context,
+                        ref,
+                        NamedKind.documentType,
+                        null,
+                      );
+                      if (r != null)
+                        actions.bulk(ids, 'set_document_type', {
+                          'document_type': r.id,
+                        });
+                    },
+                  ),
+                  const SizedBox(height: 8),
+                  action(Icons.folder_outlined, s.setStoragePath, () async {
+                    final r = await pickNamed(
+                      context,
+                      ref,
+                      NamedKind.storagePath,
+                      null,
+                    );
+                    if (r != null)
+                      actions.bulk(ids, 'set_storage_path', {
+                        'storage_path': r.id,
+                      });
+                  }),
+                  const SizedBox(height: 16),
+                  action(Icons.folder_zip_outlined, s.downloadZip, () async {
+                    final content = await showDialog<String>(
+                      context: context,
+                      builder: (c) => SimpleDialog(
+                        title: Text(s.downloadZip),
+                        children: [
+                          for (final (v, l) in [
+                            ('archive', s.zipArchived),
+                            ('originals', s.zipOriginals),
+                            ('both', s.zipBoth),
+                          ])
+                            SimpleDialogOption(
+                              onPressed: () => Navigator.pop(c, v),
+                              child: Text(l),
+                            ),
+                        ],
+                      ),
+                    );
+                    if (content != null) actions.downloadZip(ids, content);
+                  }),
+                  const SizedBox(height: 8),
+                  action(Icons.merge_type, s.merge, () => actions.merge(docs)),
+                  const SizedBox(height: 8),
+                  action(
+                    Icons.rotate_right,
+                    s.rotateRight,
+                    () => actions.rotate(ids, 90),
+                  ),
+                  const SizedBox(height: 8),
+                  action(
+                    Icons.document_scanner_outlined,
+                    s.reprocess,
+                    () => actions.reprocess(ids),
+                  ),
+                  const SizedBox(height: 16),
+                  action(
+                    Icons.delete_outline,
+                    s.delete,
+                    () => actions.delete(ids),
+                    color: scheme.error,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}

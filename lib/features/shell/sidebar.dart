@@ -1,0 +1,371 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/api/models.dart';
+import '../../core/state/chat.dart';
+import '../../core/state/documents.dart';
+import '../../core/state/metadata.dart';
+import '../../core/state/session.dart';
+import '../../design/theme.dart';
+import '../../l10n/strings.dart';
+import '../../shared/widgets.dart';
+import '../documents/filter_bar.dart';
+import '../manage/manage_page.dart';
+import '../settings/settings_dialog.dart';
+import '../upload/upload_actions.dart';
+import '../upload/upload_status.dart';
+import 'update_banner.dart';
+
+class Sidebar extends ConsumerStatefulWidget {
+  const Sidebar({super.key});
+
+  @override
+  ConsumerState<Sidebar> createState() => _SidebarState();
+}
+
+class _SidebarState extends ConsumerState<Sidebar> {
+  // Aufgeklappte Abschnitte.
+  final _open = <FilterKind>{FilterKind.view, FilterKind.tag};
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.s;
+    final surfaces = Surfaces.of(context);
+    final meta = ref.watch(metaProvider);
+    final metaState = ref.watch(metadataProvider);
+    final current = ref.watch(sidebarProvider);
+    final inbox = ref.watch(inboxCountProvider).value;
+    final client = ref.watch(clientProvider);
+
+    final views = meta.savedViews.where((v) => v.showInSidebar).toList();
+    final viewList = views.isNotEmpty ? views : meta.savedViews;
+
+    Widget section(FilterKind kind, String title, List<Widget> children) {
+      if (children.isEmpty) return const SizedBox.shrink();
+      final open = _open.contains(kind);
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        InkWell(
+          onTap: () => setState(() => open ? _open.remove(kind) : _open.add(kind)),
+          child: SectionLabel(title,
+              trailing: Icon(open ? Icons.expand_less : Icons.expand_more,
+                  size: 16, color: surfaces.muted)),
+        ),
+        if (open) ...children,
+      ]);
+    }
+
+    return Container(
+      width: kSidebarWidth,
+      color: surfaces.sidebar,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        SizedBox(height: kTitlebarInset),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
+          child: FilledButton.icon(
+            onPressed: () => pickAndUpload(context, ref),
+            icon: const Icon(Icons.upload_file_outlined, size: 18),
+            label: Text(s.upload),
+          ),
+        ),
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.only(bottom: 12),
+            children: [
+              SectionLabel(s.library),
+              _Entry(
+                icon: Icons.inbox_outlined,
+                label: s.inbox,
+                badge: (inbox ?? 0) > 0 ? '$inbox' : null,
+                selected: current == const InboxItem(),
+                onTap: () => ref.read(sidebarProvider.notifier).select(const InboxItem()),
+              ),
+              _Entry(
+                icon: Icons.folder_copy_outlined,
+                label: s.allDocuments,
+                selected: current == const AllItem(),
+                onTap: () => ref.read(sidebarProvider.notifier).select(const AllItem()),
+              ),
+              if (ref.watch(aiEnabledProvider))
+                _Entry(
+                  icon: Icons.auto_awesome_outlined,
+                  label: s.askArchive,
+                  selected: current == const ChatItem(),
+                  onTap: () => ref.read(sidebarProvider.notifier).select(const ChatItem()),
+                ),
+              _Entry(
+                icon: Icons.delete_outline,
+                label: s.trash,
+                selected: current == const TrashItem(),
+                onTap: () => ref.read(sidebarProvider.notifier).select(const TrashItem()),
+              ),
+              _Entry(
+                icon: Icons.tune,
+                label: s.manage,
+                selected: current == const ManageItem(),
+                onTap: () => ref.read(sidebarProvider.notifier).select(const ManageItem()),
+              ),
+              if (metaState.isLoading)
+                const Padding(
+                  padding: EdgeInsets.all(16),
+                  child: Center(
+                      child: SizedBox(
+                          width: 16, height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2))),
+                ),
+              if (metaState.hasError)
+                Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: TextButton.icon(
+                    onPressed: () => ref.invalidate(metadataProvider),
+                    icon: const Icon(Icons.refresh, size: 16),
+                    label: Text(s.retry),
+                  ),
+                ),
+              section(FilterKind.view, s.savedViews, [
+                for (final v in viewList)
+                  _filter(FilterKind.view, v.id, v.name, current,
+                      icon: Icons.bookmark_border),
+              ]),
+              section(FilterKind.tag, s.tags, [
+                for (final t in meta.tagList)
+                  _filter(FilterKind.tag, t.id, t.name, current,
+                      dot: t.color, count: t.documentCount),
+              ]),
+              section(FilterKind.correspondent, s.correspondents, [
+                for (final o in meta.correspondentList)
+                  _filter(FilterKind.correspondent, o.id, o.name, current,
+                      icon: Icons.person_outline, count: o.documentCount),
+              ]),
+              section(FilterKind.documentType, s.documentTypes, [
+                for (final o in meta.documentTypeList)
+                  _filter(FilterKind.documentType, o.id, o.name, current,
+                      icon: Icons.description_outlined, count: o.documentCount),
+              ]),
+              section(FilterKind.storagePath, s.storagePaths, [
+                for (final o in meta.storagePathList)
+                  _filter(FilterKind.storagePath, o.id, o.name, current,
+                      icon: Icons.folder_outlined, count: o.documentCount),
+              ]),
+            ],
+          ),
+        ),
+        const UpdateBanner(),
+        const UploadStatusTile(),
+        Divider(height: 1, color: surfaces.hairline),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 6, 6, 6),
+          child: Row(children: [
+            Container(
+              width: 8,
+              height: 8,
+              decoration: const BoxDecoration(
+                  color: Color(0xFF3FA66B), shape: BoxShape.circle),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Tooltip(
+                message:
+                    '${client.baseUrl}\nPaperless-ngx ${client.info.version} · API ${client.info.apiVersion}',
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(Uri.tryParse(client.baseUrl)?.host ?? client.baseUrl,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
+                  if (client.info.username != null)
+                    Text(client.info.username!,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 11, color: surfaces.muted)),
+                ]),
+              ),
+            ),
+            ToolButton(
+              icon: Icons.settings_outlined,
+              tooltip: '${s.settings} ($modKey,)',
+              onPressed: () => showSettings(context),
+            ),
+          ]),
+        ),
+      ]),
+    );
+  }
+
+  Widget _filter(FilterKind kind, int id, String label, SidebarItem current,
+      {IconData? icon, Color? dot, int? count}) {
+    final item = FilterItem(kind, id);
+    return _Entry(
+      icon: icon,
+      dot: dot,
+      label: label,
+      badge: count != null && count > 0 ? '$count' : null,
+      subtleBadge: true,
+      selected: current == item,
+      onTap: () => ref.read(sidebarProvider.notifier).select(item),
+      onContext: (pos) => _contextMenu(pos, kind, id),
+    );
+  }
+
+  /// Rechtsklick auf einen Eintrag: Bearbeiten / Löschen.
+  Future<void> _contextMenu(Offset pos, FilterKind kind, int id) async {
+    final s = context.s;
+    final meta = ref.read(metaProvider);
+    final overlay = Overlay.of(context).context.findRenderObject()! as RenderBox;
+    final r = await showMenu<String>(
+      context: context,
+      position: RelativeRect.fromRect(pos & const Size(1, 1), Offset.zero & overlay.size),
+      items: [
+        PopupMenuItem(value: 'edit', child: Text(s.edit)),
+        PopupMenuItem(value: 'delete', child: Text(s.delete)),
+      ],
+    );
+    if (r == null || !mounted) return;
+    if (kind == FilterKind.view) {
+      final v = meta.savedViews.where((v) => v.id == id).firstOrNull;
+      if (v == null) return;
+      if (r == 'delete') {
+        await deleteViewFlow(context, ref, v);
+      } else {
+        final res = await showViewDialog(context,
+            title: s.rename.replaceAll(' …', ''), name: v.name, sidebar: v.showInSidebar);
+        if (res != null) {
+          try {
+            await ref
+                .read(metadataProvider.notifier)
+                .saveView(id, {'name': res.name, 'show_in_sidebar': res.sidebar});
+          } catch (e) {
+            if (mounted) showMessage(context, errorText(s, e), error: true);
+          }
+        }
+      }
+      return;
+    }
+    final objKind = switch (kind) {
+      FilterKind.tag => ObjectKind.tag,
+      FilterKind.correspondent => ObjectKind.correspondent,
+      FilterKind.documentType => ObjectKind.documentType,
+      _ => ObjectKind.storagePath,
+    };
+    final tag = kind == FilterKind.tag ? meta.tags[id] : null;
+    final named = switch (kind) {
+      FilterKind.correspondent => meta.correspondents[id],
+      FilterKind.documentType => meta.documentTypes[id],
+      FilterKind.storagePath => meta.storagePaths[id],
+      _ => null,
+    };
+    if (tag == null && named == null) return;
+    if (r == 'delete') {
+      await deleteObjectFlow(context, ref, objKind, id, tag?.name ?? named!.name,
+          tag?.documentCount ?? named!.documentCount);
+    } else {
+      await editObject(context, ref, objKind, tag: tag, named: named);
+    }
+  }
+}
+
+class _Entry extends StatelessWidget {
+  final IconData? icon;
+  final Color? dot;
+  final String label;
+  final String? badge;
+  final bool subtleBadge;
+  final bool selected;
+  final VoidCallback onTap;
+  final void Function(Offset globalPosition)? onContext;
+
+  const _Entry({
+    this.icon,
+    this.dot,
+    required this.label,
+    this.badge,
+    this.subtleBadge = false,
+    required this.selected,
+    required this.onTap,
+    this.onContext,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final surfaces = Surfaces.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final fg = selected ? surfaces.selectionText : null;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 0.5),
+      child: Material(
+        color: selected ? surfaces.selection : Colors.transparent,
+        borderRadius: BorderRadius.circular(7),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(7),
+          onTap: onTap,
+          onSecondaryTapUp: onContext == null ? null : (d) => onContext!(d.globalPosition),
+          child: SizedBox(
+            height: 30,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Row(children: [
+                if (dot != null)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Container(
+                      width: 10,
+                      height: 10,
+                      decoration: BoxDecoration(color: dot, shape: BoxShape.circle),
+                    ),
+                  )
+                else if (icon != null)
+                  Icon(icon, size: 18, color: fg ?? surfaces.muted),
+                const SizedBox(width: 9),
+                Expanded(
+                  child: Text(label,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontSize: 13,
+                          color: fg,
+                          fontWeight: selected ? FontWeight.w600 : FontWeight.w400)),
+                ),
+                if (badge != null)
+                  subtleBadge
+                      ? Text(badge!,
+                          style: TextStyle(fontSize: 11, color: fg ?? surfaces.muted))
+                      : Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+                          decoration: BoxDecoration(
+                            color: scheme.primary,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Text(badge!,
+                              style: TextStyle(
+                                  fontSize: 11,
+                                  color: scheme.onPrimary,
+                                  fontWeight: FontWeight.w600)),
+                        ),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Titel der aktuellen Ansicht (für den Listenkopf).
+String sidebarTitle(BuildContext context, SidebarItem item, Metadata meta) {
+  final s = context.s;
+  return switch (item) {
+    InboxItem() => s.inbox,
+    AllItem() => s.allDocuments,
+    ChatItem() => s.askArchive,
+    TrashItem() => s.trash,
+    ManageItem() => s.manage,
+    FilterItem(kind: FilterKind.view, :final id) =>
+      meta.savedViews.where((v) => v.id == id).firstOrNull?.name ?? s.savedViews,
+    FilterItem(kind: FilterKind.tag, :final id) => meta.tags[id]?.name ?? s.tags,
+    FilterItem(kind: FilterKind.correspondent, :final id) =>
+      meta.correspondents[id]?.name ?? s.correspondents,
+    FilterItem(kind: FilterKind.documentType, :final id) =>
+      meta.documentTypes[id]?.name ?? s.documentTypes,
+    FilterItem(kind: FilterKind.storagePath, :final id) =>
+      meta.storagePaths[id]?.name ?? s.storagePaths,
+  };
+}
+
+// Für Tag-Farbpunkt im Listenkopf.
+Tag? sidebarTag(SidebarItem item, Metadata meta) =>
+    item is FilterItem && item.kind == FilterKind.tag ? meta.tags[item.id] : null;

@@ -1,0 +1,159 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../app_info.dart';
+
+/// Zugangsdaten und Einstellungen.
+///
+/// Der API-Token liegt
+///  • unter Windows verschlüsselt (DPAPI) über flutter_secure_storage,
+///  • unter macOS in einer nur für den Benutzer lesbaren Datei (0600) im
+///    Ordner „Application Support“. Grund: Die App ist nicht mit einem
+///    Apple-Zertifikat signiert – der Schlüsselbund würde nach jedem Update
+///    erneut nach dem Passwort fragen. Mit Developer-ID-Signatur → auf den
+///    Schlüsselbund umstellen (nur [_TokenStore] tauschen).
+class ConfigStore {
+  ConfigStore._(this._prefs, this._tokens);
+
+  final SharedPreferences _prefs;
+  final _TokenStore _tokens;
+
+  static Future<ConfigStore> open() async {
+    final prefs = await SharedPreferences.getInstance();
+    final tokens = Platform.isMacOS ? _FileTokenStore() : _SecureTokenStore();
+    return ConfigStore._(prefs, tokens);
+  }
+
+  static const _kServer = 'server_url';
+  static const _kLanguage = 'language';
+  static const _kTheme = 'theme_mode';
+  static const _kAutoUpdate = 'auto_update_check';
+  static const _kListWidth = 'list_width';
+  static const _kInspector = 'inspector_visible';
+  static const _kGrid = 'grid_view';
+  static const _kSkippedVersion = 'skipped_version';
+
+  String? get serverUrl => _prefs.getString(_kServer);
+  Future<String?> readToken() => _tokens.read();
+
+  Future<void> saveConnection(String serverUrl, String token) async {
+    await _prefs.setString(_kServer, serverUrl);
+    await _tokens.write(token);
+  }
+
+  Future<void> clearConnection() async {
+    await _prefs.remove(_kServer);
+    await _tokens.delete();
+  }
+
+  /// Alles löschen (App zurücksetzen).
+  Future<void> resetAll() async {
+    await _tokens.delete();
+    await _prefs.clear();
+  }
+
+  /// 'system', 'de' oder 'en'
+  String get language => _prefs.getString(_kLanguage) ?? 'system';
+  Future<void> setLanguage(String v) => _prefs.setString(_kLanguage, v);
+
+  /// 'system', 'light' oder 'dark'
+  String get theme => _prefs.getString(_kTheme) ?? 'system';
+  Future<void> setTheme(String v) => _prefs.setString(_kTheme, v);
+
+  bool get autoUpdateCheck => _prefs.getBool(_kAutoUpdate) ?? true;
+  Future<void> setAutoUpdateCheck(bool v) => _prefs.setBool(_kAutoUpdate, v);
+
+  String? get skippedVersion => _prefs.getString(_kSkippedVersion);
+  Future<void> setSkippedVersion(String v) =>
+      _prefs.setString(_kSkippedVersion, v);
+
+  double get listWidth => _prefs.getDouble(_kListWidth) ?? 400;
+  Future<void> setListWidth(double v) => _prefs.setDouble(_kListWidth, v);
+
+  bool get inspectorVisible => _prefs.getBool(_kInspector) ?? true;
+  Future<void> setInspectorVisible(bool v) => _prefs.setBool(_kInspector, v);
+
+  bool get gridView => _prefs.getBool(_kGrid) ?? false;
+  Future<void> setGridView(bool v) => _prefs.setBool(_kGrid, v);
+
+  /// Einstellungen der alten App „Paperless Uploader“ (falls vorhanden):
+  /// Server, API-Key und Sprache.
+  static Future<({String server, String token, String? language})?>
+      readLegacyUploaderConfig() async {
+    try {
+      final String dir;
+      if (Platform.isMacOS) {
+        dir =
+            '${Platform.environment['HOME']}/Library/Application Support/${AppInfo.legacyConfigDirName}';
+      } else if (Platform.isWindows) {
+        dir = '${Platform.environment['APPDATA']}\\${AppInfo.legacyConfigDirName}';
+      } else {
+        return null;
+      }
+      final f = File('$dir${Platform.pathSeparator}config.json');
+      if (!await f.exists()) return null;
+      final j = jsonDecode(await f.readAsString());
+      if (j is! Map) return null;
+      final server = (j['server'] ?? '') as String;
+      final token = (j['api_key'] ?? '') as String;
+      if (server.isEmpty || token.isEmpty) return null;
+      return (server: server, token: token, language: j['language'] as String?);
+    } catch (_) {
+      return null;
+    }
+  }
+}
+
+abstract class _TokenStore {
+  Future<String?> read();
+  Future<void> write(String token);
+  Future<void> delete();
+}
+
+class _SecureTokenStore implements _TokenStore {
+  static const _key = 'paperless_token';
+  final _storage = const FlutterSecureStorage();
+
+  @override
+  Future<String?> read() => _storage.read(key: _key);
+  @override
+  Future<void> write(String token) => _storage.write(key: _key, value: token);
+  @override
+  Future<void> delete() => _storage.delete(key: _key);
+}
+
+class _FileTokenStore implements _TokenStore {
+  Future<File> _file() async {
+    final dir = await getApplicationSupportDirectory();
+    await dir.create(recursive: true);
+    return File('${dir.path}/token');
+  }
+
+  @override
+  Future<String?> read() async {
+    final f = await _file();
+    if (!await f.exists()) return null;
+    final t = (await f.readAsString()).trim();
+    return t.isEmpty ? null : t;
+  }
+
+  @override
+  Future<void> write(String token) async {
+    final f = await _file();
+    // Erst leer anlegen und Rechte setzen, dann schreiben – so ist der Token
+    // zu keinem Zeitpunkt für andere lesbar.
+    await f.writeAsString('');
+    await Process.run('chmod', ['600', f.path]);
+    await f.writeAsString(token, flush: true);
+  }
+
+  @override
+  Future<void> delete() async {
+    final f = await _file();
+    if (await f.exists()) await f.delete();
+  }
+}

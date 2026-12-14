@@ -1,0 +1,318 @@
+// Durchgang durch die App gegen den Paperless-Simulator
+// (tool/mock_paperless/server.py, Port 8765):
+//
+//   python3 tool/mock_paperless/make_samples.py
+//   python3 tool/mock_paperless/server.py 8765 &
+//   flutter test integration_test -d macos
+//
+// Mit SNAPSHOT_DIR=/pfad speichert der Test Bilder der Oberfläche.
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:paperless_desk/core/state/session.dart';
+import 'package:paperless_desk/core/state/upload_queue.dart';
+import 'package:paperless_desk/core/storage/config_store.dart';
+import 'package:paperless_desk/app.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:integration_test/integration_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:material_ui/material_ui.dart';
+
+const server = 'http://127.0.0.1:8765';
+const snapshotDir = String.fromEnvironment('SNAPSHOT_DIR');
+
+Future<void> settle(WidgetTester tester, [int ms = 1500]) async {
+  final end = DateTime.now().add(Duration(milliseconds: ms));
+  while (DateTime.now().isBefore(end)) {
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+}
+
+Future<void> snap(WidgetTester tester, String name) async {
+  if (snapshotDir.isEmpty) return;
+  await tester.pump();
+  final view = tester.binding.renderViews.first;
+  final layer = view.debugLayer! as OffsetLayer;
+  final image = await layer.toImage(view.paintBounds, pixelRatio: 1.5);
+  final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+  File('$snapshotDir/$name.png').writeAsBytesSync(bytes!.buffer.asUint8List());
+}
+
+Future<void> withMod(WidgetTester tester, LogicalKeyboardKey key) async {
+  final mod = Platform.isMacOS ? LogicalKeyboardKey.metaLeft : LogicalKeyboardKey.controlLeft;
+  await tester.sendKeyDownEvent(mod);
+  await tester.sendKeyEvent(key);
+  await tester.sendKeyUpEvent(mod);
+}
+
+void main() {
+  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('Einrichtung, Posteingang, Bearbeiten, Upload', (tester) async {
+    await initializeDateFormatting();
+    final config = await ConfigStore.open();
+    await config.resetAll();
+    await config.setLanguage('de');
+    final container = ProviderContainer(
+        overrides: [configProvider.overrideWithValue(config)]);
+
+    await tester.pumpWidget(UncontrolledProviderScope(
+        container: container, child: const PaperlessDeskApp()));
+    await settle(tester);
+
+    // --- Einrichtung -------------------------------------------------------
+    expect(find.text('Willkommen bei Paperless Desk'), findsOneWidget);
+    final fields = find.byType(TextField);
+    await tester.enterText(fields.at(0), '127.0.0.1:8765/'); // ohne http → https
+    await tester.enterText(fields.at(1), 'falsch');
+    await snap(tester, '01_setup');
+    await tester.tap(find.text('Verbinden'));
+    await settle(tester, 2500);
+    // https auf einem http-Server → Fehler sichtbar
+    expect(find.textContaining('Server'), findsWidgets);
+
+    await tester.enterText(fields.at(0), server);
+    await tester.tap(find.text('Verbinden'));
+    await settle(tester, 2000);
+    expect(find.textContaining('Zugangsdaten ungültig'), findsOneWidget);
+    await snap(tester, '02_setup_error');
+
+    // Benutzer + Passwort
+    await tester.tap(find.text('Passwort'));
+    await settle(tester, 300);
+    final f2 = find.byType(TextField);
+    await tester.enterText(f2.at(1), 'michael');
+    await tester.enterText(f2.at(2), 'geheim');
+    await tester.tap(find.text('Verbinden'));
+    await settle(tester, 3500);
+
+    // --- Posteingang -------------------------------------------------------
+    expect(find.text('Posteingang'), findsWidgets);
+    expect(find.text('Stromrechnung Dezember 2026'), findsOneWidget);
+    expect(find.text('Lohnabrechnung November'), findsNothing); // nicht im Posteingang
+    await snap(tester, '03_inbox');
+
+    // Dokument öffnen
+    await tester.tap(find.text('Stromrechnung Dezember 2026'));
+    await settle(tester, 4000);
+    expect(find.text('Vorschläge – zum Übernehmen klicken'), findsOneWidget);
+    await snap(tester, '04_detail');
+
+    // Vorschlag „Steuer“ übernehmen, Titel ändern, mit ⌘S speichern
+    await tester.tap(find.text('Steuer').last);
+    await settle(tester, 300);
+    final title = find.byWidgetPredicate(
+        (w) => w is TextField && w.controller?.text == 'Stromrechnung Dezember 2026');
+    await tester.enterText(title, 'Stromrechnung Dezember 2026 (bezahlt)');
+    await settle(tester, 300);
+    await snap(tester, '05_dirty');
+    await tester.tap(find.textContaining('Sichern'));
+    await settle(tester, 2000);
+    expect(find.text('Stromrechnung Dezember 2026 (bezahlt)'), findsWidgets);
+
+    // Posteingang erledigt (Taste E) → verschwindet aus der Liste
+    await tester.tap(find.text('Kfz-Versicherung Beitrag 2027'));
+    await settle(tester, 1500);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyE);
+    await settle(tester, 2500);
+    expect(find.text('Kfz-Versicherung Beitrag 2027'), findsNothing);
+
+    // --- Alle Dokumente, Mehrfachauswahl ----------------------------------
+    await tester.tap(find.text('Alle Dokumente'));
+    await settle(tester, 2500);
+    expect(find.text('Lohnabrechnung November'), findsOneWidget);
+    await tester.tap(find.text('Lohnabrechnung November'));
+    await settle(tester, 1500);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.tap(find.text('Steuerbescheid 2025'));
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    await settle(tester, 1500);
+    expect(find.textContaining('Dokumente ausgewählt'), findsOneWidget);
+    await snap(tester, '06_bulk');
+
+    // --- Rasteransicht -----------------------------------------------------
+    await tester.tap(find.byTooltip('Rasteransicht'));
+    await tester.tap(find.text('Lohnabrechnung November').first);
+    await settle(tester, 2500);
+    await snap(tester, '07_grid');
+    await tester.tap(find.byTooltip('Listenansicht'));
+    await settle(tester, 500);
+
+    // --- Befehlspalette ----------------------------------------------------
+    await withMod(tester, LogicalKeyboardKey.keyK);
+    await settle(tester, 500);
+    await tester.enterText(find.byType(TextField).last, 'Steuer');
+    await settle(tester, 1500);
+    expect(find.text('BEFEHLE'), findsOneWidget);
+    await snap(tester, '08_palette');
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await settle(tester, 2500);
+
+    // --- Volltextsuche ----------------------------------------------------
+    await tester.tap(find.text('Alle Dokumente').first);
+    await settle(tester, 1500);
+    await tester.enterText(find.byType(TextField).first, 'Rechnung');
+    await settle(tester, 2500);
+    await snap(tester, '09_search');
+
+    // --- Upload ------------------------------------------------------------
+    final dir = Directory.systemTemp.createTempSync('paperless-desk-test');
+    final f = File('${dir.path}/neuer_scan.pdf')
+      ..writeAsBytesSync(File('${Platform.environment['MOCK_DIR'] ?? ''}/files/1.pdf').existsSync()
+          ? File('${Platform.environment['MOCK_DIR']}/files/1.pdf').readAsBytesSync()
+          : List<int>.filled(2000, 32));
+    final dup = File('${dir.path}/duplicate.pdf')..writeAsBytesSync(f.readAsBytesSync());
+    container.read(uploadQueueProvider.notifier).add([f.path, dup.path]);
+    await settle(tester, 1200);
+    await snap(tester, '10_uploading');
+    await settle(tester, 9000);
+    final q = container.read(uploadQueueProvider);
+    expect(q.first.phase, UploadPhase.done);
+    expect(q.last.phase, UploadPhase.failed);
+    expect(q.last.message, contains('duplicate'));
+    await tester.tap(find.textContaining('fehlgeschlagen'));
+    await settle(tester, 800);
+    await snap(tester, '11_upload_list');
+    await tester.tap(find.text('Schließen'));
+    await settle(tester, 500);
+
+    // --- KI: Archiv fragen ------------------------------------------------
+    await tester.tap(find.text('Archiv fragen'));
+    await settle(tester, 1000);
+    await snap(tester, '15_chat_empty');
+    await tester.tap(find.text('Wie hoch war meine letzte Stromrechnung?'));
+    await settle(tester, 4000);
+    expect(find.textContaining('84,20 EUR', findRichText: true), findsOneWidget);
+    expect(find.text('QUELLEN'), findsOneWidget);
+    await snap(tester, '16_chat_answer');
+    // Quelle öffnen → Dokument in „Alle Dokumente“
+    await tester.tap(find.text('Kontoauszug 11/2026').last);
+    await settle(tester, 3000);
+    expect(find.text('Alle Dokumente'), findsWidgets);
+
+    // --- KI: Dokument fragen (Inspektor) + KI-Vorschläge -------------------
+    await tester.tap(find.text('Stromrechnung Dezember 2026 (bezahlt)').first);
+    await settle(tester, 2500);
+    await tester.tap(find.text('KI fragen'));
+    await settle(tester, 2500);
+    expect(find.text('Energie'), findsOneWidget);
+    await snap(tester, '17_ai_suggestions');
+    await tester.tap(find.text('Energie'));
+    await settle(tester, 1500);
+    await tester.tap(find.text('KI'));
+    await settle(tester, 800);
+    await tester.tap(find.text('Fasse das Dokument kurz zusammen.'));
+    await settle(tester, 3500);
+    expect(find.textContaining('keine', findRichText: true), findsWidgets);
+    await snap(tester, '18_doc_chat');
+    await tester.tap(find.text('Details'));
+    await settle(tester, 500);
+    await tester.tap(find.text('Verwerfen'));
+    await settle(tester, 500);
+
+    // --- Filter + als Ansicht sichern --------------------------------------
+    await tester.tap(find.text('Alle Dokumente').first);
+    await settle(tester, 2000);
+    await tester.tap(find.text('Filter'));
+    await settle(tester, 600);
+    await tester.tap(find.text('Korrespondent ist …'));
+    await settle(tester, 800);
+    await tester.tap(find.text('Sparkasse').last);
+    await tester.tap(find.widgetWithText(FilledButton, 'Übernehmen'));
+    await settle(tester, 2500);
+    expect(find.text('Kontoauszug 11/2026'), findsOneWidget);
+    expect(find.text('Lohnabrechnung November'), findsNothing);
+    expect(find.text('Korrespondent ist: Sparkasse'), findsOneWidget);
+    await snap(tester, '19_filter');
+    await tester.tap(find.text('Als Ansicht sichern …'));
+    await settle(tester, 600);
+    await tester.enterText(find.byType(TextField).last, 'Sparkasse-Test');
+    await settle(tester, 300);
+    await tester.tap(find.widgetWithText(FilledButton, 'Sichern'));
+    await settle(tester, 2500);
+    expect(find.text('Sparkasse-Test'), findsWidgets);
+    expect(find.text('Korrespondent ist: Sparkasse'), findsOneWidget);
+    expect(find.text('Als Ansicht sichern …'), findsNothing); // Ansicht = Filter
+
+    // --- Verwaltung: Tag anlegen und löschen -------------------------------
+    await tester.tap(find.text('Verwaltung'));
+    await settle(tester, 1200);
+    await snap(tester, '20_manage');
+    await tester.tap(find.text('Neuer Tag'));
+    await settle(tester, 600);
+    await tester.enterText(find.byType(TextField).last, 'Urlaub');
+    await settle(tester, 300);
+    await snap(tester, '21_tag_editor');
+    await tester.tap(find.widgetWithText(FilledButton, 'Sichern'));
+    await settle(tester, 2000);
+    expect(find.text('Urlaub'), findsWidgets);
+    await tester.tap(find.text('Urlaub').last);
+    await settle(tester, 600);
+    await tester.tap(find.widgetWithText(TextButton, 'Löschen'));
+    await settle(tester, 600);
+    await tester.tap(find.widgetWithText(FilledButton, 'Löschen'));
+    await settle(tester, 2000);
+    expect(find.text('Urlaub'), findsNothing);
+
+    // --- Papierkorb --------------------------------------------------------
+    await tester.tap(find.text('Alle Dokumente').first);
+    await settle(tester, 2000);
+    await tester.tap(find.text('Steuerbescheid 2025'));
+    await settle(tester, 1500);
+    await tester.sendKeyEvent(LogicalKeyboardKey.delete);
+    await settle(tester, 600);
+    await tester.tap(find.widgetWithText(FilledButton, 'Löschen'));
+    await settle(tester, 2000);
+    expect(find.text('Steuerbescheid 2025'), findsNothing);
+    await tester.tap(find.text('Papierkorb'));
+    await settle(tester, 1500);
+    expect(find.text('Steuerbescheid 2025'), findsOneWidget);
+    await snap(tester, '22_trash');
+    await tester.tap(find.byTooltip('Wiederherstellen').first);
+    await settle(tester, 2000);
+    expect(find.text('Der Papierkorb ist leer'), findsOneWidget);
+
+    // --- Info-Tab, Seiten bearbeiten ---------------------------------------
+    await tester.tap(find.text('Alle Dokumente').first);
+    await settle(tester, 2000);
+    await tester.tap(find.text('Stromrechnung Dezember 2026 (bezahlt)').first);
+    await settle(tester, 2500);
+    await tester.tap(find.text('Info'));
+    await settle(tester, 1500);
+    expect(find.text('VERLAUF'), findsOneWidget);
+    expect(find.text('VERSIONEN'), findsOneWidget);
+    await snap(tester, '23_info');
+    await tester.tap(find.byTooltip('Mehr').first);
+    await settle(tester, 500);
+    await tester.tap(find.text('Seiten bearbeiten …'));
+    await settle(tester, 3000);
+    await tester.tap(find.byTooltip('Nach rechts drehen').first);
+    await settle(tester, 500);
+    await snap(tester, '24_pages');
+    await tester.tap(find.widgetWithText(FilledButton, 'Übernehmen'));
+    await settle(tester, 4500);
+    expect(find.text('Fertig verarbeitet'), findsOneWidget);
+    await tester.tap(find.text('Details'));
+    await settle(tester, 500);
+
+    // --- Dunkel + Einstellungen --------------------------------------------
+    await container.read(appSettingsProvider.notifier).setTheme('dark');
+    await tester.tap(find.text('Posteingang').first);
+    await settle(tester, 2000);
+    await tester.tap(find.text('Arztrechnung Dr. Weber'));
+    await settle(tester, 3500);
+    await snap(tester, '12_dark');
+    await withMod(tester, LogicalKeyboardKey.comma);
+    await settle(tester, 1000);
+    await snap(tester, '13_settings');
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await container.read(appSettingsProvider.notifier).setTheme('light');
+    await settle(tester, 1500);
+    await snap(tester, '14_light');
+
+    await config.resetAll();
+  });
+}

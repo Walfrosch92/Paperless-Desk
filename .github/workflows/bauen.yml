@@ -1,0 +1,139 @@
+# =====================================================================
+# Paperless Desk · Windows-Setup und macOS-DMG bauen und als Release veröffentlichen
+# ---------------------------------------------------------------------
+# Veröffentlichen: GitHub → „Actions“ → „Bauen und veröffentlichen“ → „Run workflow“
+#   1. Vorher die Versionsnummer in VERSION erhöhen (z. B. 1.0.0 → 1.1.0) und pushen.
+#   2. Bei „Was ist neu?“ einen kurzen Satz eintragen – er erscheint im Release
+#      und in der App beim Update.
+# Ergebnis: Release „v<VERSION>“ mit PaperlessDesk-Setup.exe und PaperlessDesk.dmg.
+# Pull Requests und Pushes auf andere Zweige werden nur gebaut und geprüft.
+# =====================================================================
+name: Bauen und veröffentlichen
+
+on:
+  workflow_dispatch:
+    inputs:
+      neu:
+        description: 'Was ist neu? (erscheint im Release und beim Update in der App)'
+        required: false
+        default: ''
+      testversion:
+        description: 'Nur bauen, NICHT veröffentlichen (Dateien unter „Artifacts“)'
+        type: boolean
+        default: false
+  pull_request:
+  push:
+    branches-ignore: [main]
+
+permissions:
+  contents: write
+  issues: read
+
+concurrency:
+  group: bauen-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_CHANNEL: stable
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Version lesen und prüfen
+        id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V="$(tr -d ' \r\n' < VERSION)"
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.testversion }}" != "true" ]; then
+            if gh release view "v$V" >/dev/null 2>&1; then
+              echo "::error::Release v$V gibt es schon. Bitte VERSION erhöhen."
+              exit 1
+            fi
+          fi
+
+  pruefen:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: ${{ env.FLUTTER_CHANNEL }}
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze --no-fatal-infos
+      - run: flutter test test
+
+  windows:
+    needs: [version, pruefen]
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: ${{ env.FLUTTER_CHANNEL }}
+          cache: true
+      - name: App bauen
+        run: flutter build windows --release --build-name=${{ needs.version.outputs.version }} --build-number=${{ github.run_number }}
+      - name: Setup bauen (Inno Setup)
+        shell: cmd
+        run: |
+          choco install innosetup -y --no-progress
+          "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" /DAppVersion=${{ needs.version.outputs.version }} windows\installer\setup.iss
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: windows/installer/output/PaperlessDesk-Setup.exe
+          retention-days: 7
+
+  macos:
+    needs: [version, pruefen]
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: ${{ env.FLUTTER_CHANNEL }}
+          cache: true
+      - name: App und DMG bauen
+        run: macos/make_dmg.sh ${{ needs.version.outputs.version }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: build/dmg/PaperlessDesk.dmg
+          retention-days: 7
+
+  release:
+    if: github.event_name == 'workflow_dispatch' && inputs.testversion != true
+    needs: [version, windows, macos]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+      - name: Release veröffentlichen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NEU: ${{ inputs.neu }}
+        run: |
+          V="${{ needs.version.outputs.version }}"
+          {
+            if [ -n "$NEU" ]; then echo "$NEU"; echo; fi
+            LAST=$(gh release list --limit 1 --json publishedAt --jq '.[0].publishedAt' 2>/dev/null || true)
+            if [ -n "$LAST" ]; then
+              ISSUES=$(gh issue list --state closed --search "closed:>$LAST" --json number,title --jq '.[] | "- \(.title) (#\(.number))"')
+              if [ -n "$ISSUES" ]; then echo "**Behoben / Fixed**"; echo "$ISSUES"; fi
+            fi
+          } > notes.md
+          gh release create "v$V" dist/windows/PaperlessDesk-Setup.exe dist/macos/PaperlessDesk.dmg \
+            --title "Paperless Desk $V" --notes-file notes.md

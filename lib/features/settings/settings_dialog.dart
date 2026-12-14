@@ -1,0 +1,278 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../../core/app_info.dart';
+import '../../core/state/session.dart';
+import '../../core/update/updater.dart';
+import '../../design/theme.dart';
+import '../../l10n/strings.dart';
+import '../../shared/widgets.dart';
+import '../setup/app_mark.dart';
+import '../shell/update_banner.dart';
+
+Future<void> showSettings(BuildContext context) =>
+    showDialog(context: context, builder: (_) => const _SettingsDialog());
+
+class _SettingsDialog extends ConsumerStatefulWidget {
+  const _SettingsDialog();
+
+  @override
+  ConsumerState<_SettingsDialog> createState() => _SettingsDialogState();
+}
+
+class _SettingsDialogState extends ConsumerState<_SettingsDialog> {
+  String _version = '';
+  bool _checking = false;
+
+  @override
+  void initState() {
+    super.initState();
+    Updater.currentVersion().then((v) {
+      if (mounted) setState(() => _version = v);
+    });
+  }
+
+  Future<void> _checkUpdates() async {
+    final s = context.s;
+    setState(() => _checking = true);
+    try {
+      final info = await Updater.check();
+      if (!mounted) return;
+      if (info == null) {
+        showMessage(context, s.upToDate(_version));
+      } else {
+        ref.read(updateProvider.notifier).set(info);
+        await showUpdateDialog(context, info);
+      }
+    } catch (e) {
+      if (mounted) showMessage(context, s.updateCheckFailed, error: true);
+    } finally {
+      if (mounted) setState(() => _checking = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.s;
+    final settings = ref.watch(appSettingsProvider);
+    final config = ref.watch(configProvider);
+    final client = ref.watch(clientProvider);
+    final surfaces = Surfaces.of(context);
+    final t = Theme.of(context).textTheme;
+
+    Widget section(String title, List<Widget> children) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(top: 18, bottom: 8),
+              child: Text(title.toUpperCase(), style: t.labelSmall),
+            ),
+            Container(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(kRadius),
+                border: Border.all(color: surfaces.hairline),
+              ),
+              child: Column(children: [
+                for (var i = 0; i < children.length; i++) ...[
+                  if (i > 0) Divider(height: 1, color: surfaces.hairline),
+                  children[i],
+                ],
+              ]),
+            ),
+          ],
+        );
+
+    Widget row(String label, Widget trailing, {String? sub}) => Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          child: Row(children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(label, style: const TextStyle(fontSize: 13)),
+                if (sub != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(sub, style: t.bodySmall),
+                  ),
+              ]),
+            ),
+            trailing,
+          ]),
+        );
+
+    return Dialog(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 560, maxHeight: 680),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 20, 12, 0),
+            child: Row(children: [
+              Text(s.settings, style: t.titleLarge),
+              const Spacer(),
+              IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close)),
+            ]),
+          ),
+          Flexible(
+            child: ListView(
+              shrinkWrap: true,
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+              children: [
+                section(s.connection, [
+                  row(s.serverAddress, const SizedBox(), sub: client.baseUrl),
+                  row(
+                    s.signedInAs,
+                    const SizedBox(),
+                    sub:
+                        '${client.info.username ?? '–'} · Paperless-ngx ${client.info.version} · API ${client.info.apiVersion}',
+                  ),
+                  row(s.aiStatus, const SizedBox(),
+                      sub: client.info.aiEnabled ? s.aiOn : s.aiOffShort),
+                  Padding(
+                    padding: const EdgeInsets.all(10),
+                    child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+                      OutlinedButton(
+                        onPressed: () async {
+                          final ok = await confirm(context,
+                              title: s.changeConnection,
+                              message: s.changeConnectionMessage,
+                              action: s.changeConnection);
+                          if (!ok) return;
+                          if (context.mounted) Navigator.pop(context);
+                          await ref.read(sessionProvider.notifier).logout();
+                        },
+                        child: Text(s.changeConnection),
+                      ),
+                    ]),
+                  ),
+                ]),
+                section(s.appearance, [
+                  row(
+                    s.language,
+                    DropdownButton<String>(
+                      value: settings.language,
+                      underline: const SizedBox(),
+                      items: [
+                        DropdownMenuItem(value: 'system', child: Text(s.languageSystem)),
+                        const DropdownMenuItem(value: 'de', child: Text('Deutsch')),
+                        const DropdownMenuItem(value: 'en', child: Text('English')),
+                      ],
+                      onChanged: (v) =>
+                          ref.read(appSettingsProvider.notifier).setLanguage(v ?? 'system'),
+                    ),
+                  ),
+                  row(
+                    s.theme,
+                    SegmentedButton<String>(
+                      showSelectedIcon: false,
+                      segments: [
+                        ButtonSegment(value: 'system', label: Text(s.themeSystem)),
+                        ButtonSegment(value: 'light', label: Text(s.themeLight)),
+                        ButtonSegment(value: 'dark', label: Text(s.themeDark)),
+                      ],
+                      selected: {settings.theme},
+                      onSelectionChanged: (v) =>
+                          ref.read(appSettingsProvider.notifier).setTheme(v.first),
+                    ),
+                  ),
+                ]),
+                section(s.updates, [
+                  row(
+                    s.autoUpdateCheck,
+                    StatefulBuilder(
+                      builder: (_, set) => Switch(
+                        value: config.autoUpdateCheck,
+                        onChanged: (v) async {
+                          await config.setAutoUpdateCheck(v);
+                          set(() {});
+                        },
+                      ),
+                    ),
+                  ),
+                  row(
+                    s.version(_version),
+                    FilledButton.tonal(
+                      onPressed: _checking ? null : _checkUpdates,
+                      child: _checking
+                          ? const SizedBox(
+                              width: 16, height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2))
+                          : Text(s.checkForUpdates),
+                    ),
+                  ),
+                ]),
+                section(s.shortcuts, [
+                  for (final (k, v) in [
+                    ('${modKey}K', s.scPalette),
+                    ('${modKey}F', s.scSearch),
+                    ('${modKey}J', s.askArchive),
+                    ('${modKey}O', s.uploadFiles),
+                    ('↑ ↓  /  J K', s.scNavigate),
+                    ('E', s.scDone),
+                    ('${modKey}S', s.save),
+                    ('${modKey}I', s.inspector),
+                    ('${modKey}A', s.scSelectAll),
+                    (isMac ? '⌘⌫' : 'Entf', s.delete),
+                    ('${modKey}R', s.reload),
+                  ])
+                    row(v, Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: surfaces.sidebar,
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(color: surfaces.hairline),
+                      ),
+                      child: Text(k, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                    )),
+                ]),
+                section(s.about, [
+                  Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Row(children: [
+                      const AppMark(size: 40),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text('${AppInfo.name} $_version', style: t.titleSmall),
+                          Text(s.aboutText, style: t.bodySmall),
+                        ]),
+                      ),
+                      TextButton(
+                        onPressed: () => launchUrl(Uri.parse('https://github.com/${AppInfo.repo}')),
+                        child: const Text('GitHub'),
+                      ),
+                    ]),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.all(10),
+                    child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+                      TextButton(
+                        onPressed: () => showLicensePage(
+                            context: context, applicationName: AppInfo.name, applicationVersion: _version),
+                        child: Text(s.licenses),
+                      ),
+                      const SizedBox(width: 8),
+                      TextButton(
+                        style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error),
+                        onPressed: () async {
+                          final ok = await confirm(context,
+                              title: s.resetApp,
+                              message: s.resetAppMessage,
+                              action: s.resetApp,
+                              destructive: true);
+                          if (!ok) return;
+                          if (context.mounted) Navigator.pop(context);
+                          await ref.read(sessionProvider.notifier).resetApp();
+                        },
+                        child: Text(s.resetApp),
+                      ),
+                    ]),
+                  ),
+                ]),
+              ],
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+}

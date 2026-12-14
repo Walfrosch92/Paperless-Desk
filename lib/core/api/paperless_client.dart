@@ -1,0 +1,712 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:dio/dio.dart';
+
+import 'document_query.dart';
+import 'models.dart';
+
+enum ApiErrorKind {
+  unreachable,
+  unauthorized,
+  forbidden,
+  notFound,
+  notPaperless,
+  certificate,
+  timeout,
+  server,
+  aiDisabled,
+  other,
+}
+
+class ApiException implements Exception {
+  final ApiErrorKind kind;
+  final String detail;
+  final int? statusCode;
+  const ApiException(this.kind, [this.detail = '', this.statusCode]);
+
+  @override
+  String toString() => 'ApiException($kind, $statusCode, $detail)';
+
+  static ApiException from(Object e) {
+    if (e is ApiException) return e;
+    if (e is DioException) {
+      final code = e.response?.statusCode;
+      final body = e.response?.data;
+      String detail = '';
+      if (body is Map) {
+        // Paperless liefert Fehler als {"detail": "..."} oder Feldfehler
+        // {"title": ["..."]}.
+        detail = body['detail']?.toString() ??
+            body.entries
+                .map((x) => '${x.key}: ${x.value is List ? (x.value as List).join(' ') : x.value}')
+                .join('\n');
+      } else if (body is String && body.length < 300) {
+        detail = body;
+      } else if (body is List) {
+        detail = body.join('\n');
+      }
+      if (e.type == DioExceptionType.badCertificate ||
+          e.error is HandshakeException) {
+        return ApiException(ApiErrorKind.certificate, '${e.error ?? ''}');
+      }
+      switch (e.type) {
+        case DioExceptionType.connectionTimeout:
+        case DioExceptionType.receiveTimeout:
+        case DioExceptionType.sendTimeout:
+          return const ApiException(ApiErrorKind.timeout);
+        case DioExceptionType.connectionError:
+          return ApiException(ApiErrorKind.unreachable, '${e.error ?? e.message ?? ''}');
+        default:
+          break;
+      }
+      if (code == 401) return ApiException(ApiErrorKind.unauthorized, detail, code);
+      if (code == 403) return ApiException(ApiErrorKind.forbidden, detail, code);
+      if (code == 404) return ApiException(ApiErrorKind.notFound, detail, code);
+      if (code == 400 && detail.contains('AI is required')) {
+        return ApiException(ApiErrorKind.aiDisabled, '', code);
+      }
+      if (code != null && code >= 500) {
+        return ApiException(ApiErrorKind.server, detail, code);
+      }
+      return ApiException(ApiErrorKind.other,
+          detail.isNotEmpty ? detail : (e.message ?? '$e'), code);
+    }
+    if (e is SocketException) {
+      return ApiException(ApiErrorKind.unreachable, e.message);
+    }
+    return ApiException(ApiErrorKind.other, '$e');
+  }
+}
+
+/// Optionale Angaben beim Hochladen.
+class UploadMeta {
+  final String? title;
+  final DateTime? created;
+  final int? correspondent;
+  final int? documentType;
+  final int? storagePath;
+  final List<int> tags;
+  final int? asn;
+
+  const UploadMeta({
+    this.title,
+    this.created,
+    this.correspondent,
+    this.documentType,
+    this.storagePath,
+    this.tags = const [],
+    this.asn,
+  });
+
+  bool get isEmpty =>
+      (title == null || title!.isEmpty) &&
+      created == null &&
+      correspondent == null &&
+      documentType == null &&
+      storagePath == null &&
+      tags.isEmpty &&
+      asn == null;
+}
+
+String formatApiDate(DateTime d) =>
+    '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+/// Server-Adresse vereinheitlichen: Schema ergänzen, Schrägstrich und ein
+/// versehentlich angehängtes „/api“ entfernen.
+String normalizeServerUrl(String input) {
+  var s = input.trim();
+  if (s.isEmpty) return s;
+  if (!s.startsWith(RegExp(r'https?://', caseSensitive: false))) {
+    s = 'https://$s';
+  }
+  while (s.endsWith('/')) {
+    s = s.substring(0, s.length - 1);
+  }
+  if (s.toLowerCase().endsWith('/api')) s = s.substring(0, s.length - 4);
+  while (s.endsWith('/')) {
+    s = s.substring(0, s.length - 1);
+  }
+  return s;
+}
+
+/// Höchste API-Version, die diese App kennt. Der Server nennt seine eigene
+/// höchste Version im Header `X-Api-Version`; verwendet wird das Minimum.
+const int kMaxApiVersion = 9;
+
+class PaperlessClient {
+  final String baseUrl;
+  final String token;
+  final int apiVersion;
+  late final Dio _dio;
+
+  PaperlessClient({
+    required this.baseUrl,
+    required this.token,
+    required this.apiVersion,
+  }) {
+    _dio = Dio(BaseOptions(
+      baseUrl: '$baseUrl/api',
+      connectTimeout: const Duration(seconds: 15),
+      receiveTimeout: const Duration(seconds: 60),
+      headers: authHeaders,
+    ));
+  }
+
+  Map<String, String> get authHeaders => {
+        'Authorization': 'Token $token',
+        'Accept': 'application/json; version=$apiVersion',
+      };
+
+  /// Nur der Token – für Vorschaubilder/PDF (dort darf kein JSON-Accept
+  /// mitgeschickt werden).
+  Map<String, String> get imageHeaders => {'Authorization': 'Token $token'};
+
+  // -------------------------------------------------------------------------
+  // Anmeldung / Verbindung
+  // -------------------------------------------------------------------------
+
+  static Dio _bare() => Dio(BaseOptions(
+        connectTimeout: const Duration(seconds: 10),
+        receiveTimeout: const Duration(seconds: 20),
+      ));
+
+  /// Benutzername + Passwort → API-Token.
+  static Future<String> obtainToken(
+      String baseUrl, String username, String password) async {
+    try {
+      final r = await _bare().post('$baseUrl/api/token/',
+          data: {'username': username, 'password': password},
+          options: Options(contentType: Headers.jsonContentType));
+      final token = (r.data is Map) ? r.data['token'] as String? : null;
+      if (token == null || token.isEmpty) {
+        throw const ApiException(ApiErrorKind.notPaperless);
+      }
+      return token;
+    } on DioException catch (e) {
+      // /api/token/ antwortet bei falschen Zugangsdaten mit 400.
+      if (e.response?.statusCode == 400) {
+        throw const ApiException(ApiErrorKind.unauthorized);
+      }
+      throw ApiException.from(e);
+    }
+  }
+
+  /// Verbindung prüfen und Server-Version ermitteln. Wirft [ApiException].
+  static Future<PaperlessClient> connect(String baseUrl, String token) async {
+    try {
+      final r = await _bare().get('$baseUrl/api/ui_settings/',
+          options: Options(headers: {
+            'Authorization': 'Token $token',
+            'Accept': 'application/json',
+          }));
+      if (r.data is! Map) throw const ApiException(ApiErrorKind.notPaperless);
+      final serverApi = int.tryParse(r.headers.value('x-api-version') ?? '');
+      final api = serverApi == null
+          ? 3
+          : (serverApi < kMaxApiVersion ? serverApi : kMaxApiVersion);
+      final client =
+          PaperlessClient(baseUrl: baseUrl, token: token, apiVersion: api);
+      client._serverVersion = r.headers.value('x-version') ?? '';
+      final user = (r.data as Map)['user'];
+      client._username = user is Map ? user['username'] as String? : null;
+      client._userId = user is Map ? user['id'] as int? : null;
+      final settings = (r.data as Map)['settings'];
+      client._aiEnabled = settings is Map && settings['ai_enabled'] == true;
+      return client;
+    } catch (e) {
+      final ex = ApiException.from(e);
+      // HTML statt JSON (falsche Adresse, Proxy-Seite …)
+      if (ex.kind == ApiErrorKind.notFound) {
+        throw ApiException(ApiErrorKind.notPaperless, ex.detail, ex.statusCode);
+      }
+      throw ex;
+    }
+  }
+
+  String _serverVersion = '';
+  String? _username;
+  int? _userId;
+  bool _aiEnabled = false;
+  ServerInfo get info => ServerInfo(_serverVersion, apiVersion, _username,
+      aiEnabled: _aiEnabled, userId: _userId);
+
+  // -------------------------------------------------------------------------
+  // Hilfen
+  // -------------------------------------------------------------------------
+
+  Future<T> _call<T>(Future<T> Function() f) async {
+    try {
+      return await f();
+    } catch (e) {
+      throw ApiException.from(e);
+    }
+  }
+
+  /// Alle Seiten einer Listen-Ressource laden.
+  Future<List<T>> _all<T>(
+      String path, T Function(Map<String, dynamic>) parse) {
+    return _call(() async {
+      final out = <T>[];
+      String? next = '$path?page_size=1000';
+      var guard = 0;
+      while (next != null && guard++ < 200) {
+        final r = await _dio.get(next);
+        final data = r.data as Map;
+        out.addAll((data['results'] as List)
+            .whereType<Map<String, dynamic>>()
+            .map(parse));
+        final n = data['next'] as String?;
+        // „next“ ist eine absolute URL – Dio nimmt sie unverändert, aber der
+        // Server kennt evtl. eine andere Basisadresse (Reverse-Proxy). Daher
+        // nur den Pfad + Query übernehmen.
+        if (n == null) {
+          next = null;
+        } else {
+          final u = Uri.parse(n);
+          final p = u.path.replaceFirst(RegExp(r'^.*?/api'), '');
+          next = '$p?${u.query}';
+        }
+      }
+      return out;
+    });
+  }
+
+  // -------------------------------------------------------------------------
+  // Stammdaten
+  // -------------------------------------------------------------------------
+
+  Future<List<Tag>> tags() => _all('/tags/', Tag.fromJson);
+  Future<List<NamedObject>> correspondents() =>
+      _all('/correspondents/', NamedObject.fromJson);
+  Future<List<NamedObject>> documentTypes() =>
+      _all('/document_types/', NamedObject.fromJson);
+  Future<List<NamedObject>> storagePaths() =>
+      _all('/storage_paths/', NamedObject.fromJson);
+  Future<List<CustomField>> customFields() =>
+      _all('/custom_fields/', CustomField.fromJson);
+  Future<List<SavedView>> savedViews() =>
+      _all('/saved_views/', SavedView.fromJson);
+
+  Future<Tag> createTag(String name, {String? color}) => _call(() async {
+        final r = await _dio.post('/tags/', data: {
+          'name': name,
+          if (color != null) 'color': color,
+          'matching_algorithm': 0,
+        });
+        return Tag.fromJson(r.data as Map<String, dynamic>);
+      });
+
+  /// [kind]: correspondents, document_types, storage_paths
+  Future<NamedObject> createNamed(String kind, String name) => _call(() async {
+        final r = await _dio.post('/$kind/', data: {
+          'name': name,
+          'matching_algorithm': 0,
+          // Speicherpfade brauchen ein Muster.
+          if (kind == 'storage_paths') 'path': name,
+        });
+        return NamedObject.fromJson(r.data as Map<String, dynamic>);
+      });
+
+  // -------------------------------------------------------------------------
+  // Verwaltung: Tags, Korrespondenten, Typen, Speicherpfade, Ansichten
+  // -------------------------------------------------------------------------
+
+  /// [kind]: tags, correspondents, document_types, storage_paths
+  Future<Map<String, dynamic>> createObject(String kind, Map<String, dynamic> data) =>
+      _call(() async {
+        final r = await _dio.post('/$kind/', data: data);
+        return r.data as Map<String, dynamic>;
+      });
+
+  Future<Map<String, dynamic>> updateObject(
+          String kind, int id, Map<String, dynamic> patch) =>
+      _call(() async {
+        final r = await _dio.patch('/$kind/$id/', data: patch);
+        return r.data as Map<String, dynamic>;
+      });
+
+  Future<void> deleteObject(String kind, int id) =>
+      _call(() => _dio.delete('/$kind/$id/'));
+
+  Future<SavedView> createSavedView(Map<String, dynamic> data) => _call(() async {
+        final r = await _dio.post('/saved_views/', data: data);
+        return SavedView.fromJson(r.data as Map<String, dynamic>);
+      });
+
+  Future<SavedView> updateSavedView(int id, Map<String, dynamic> patch) =>
+      _call(() async {
+        final r = await _dio.patch('/saved_views/$id/', data: patch);
+        return SavedView.fromJson(r.data as Map<String, dynamic>);
+      });
+
+  /// Anzahl im Posteingang (null, wenn kein Posteingangs-Tag existiert).
+  Future<int?> inboxCount() => _call(() async {
+        final r = await _dio.get('/statistics/');
+        final d = r.data as Map;
+        return d['documents_inbox'] as int?;
+      });
+
+  // -------------------------------------------------------------------------
+  // Dokumente
+  // -------------------------------------------------------------------------
+
+  Future<PageResult<Document>> documents(DocumentQuery q,
+          {int page = 1, int pageSize = 50}) =>
+      _call(() async {
+        final r = await _dio.get('/documents/', queryParameters: {
+          ...q.toParams(),
+          'page': page,
+          'page_size': pageSize,
+          'truncate_content': 'true',
+        });
+        final d = r.data as Map;
+        return PageResult(
+          (d['count'] ?? 0) as int,
+          d['next'] != null,
+          (d['results'] as List)
+              .whereType<Map<String, dynamic>>()
+              .map(Document.fromJson)
+              .toList(),
+        );
+      });
+
+  Future<Document> document(int id) => _call(() async {
+        final r = await _dio.get('/documents/$id/');
+        return Document.fromJson(r.data as Map<String, dynamic>);
+      });
+
+  Future<Document> updateDocument(int id, Map<String, dynamic> patch) =>
+      _call(() async {
+        final r = await _dio.patch('/documents/$id/', data: patch);
+        return Document.fromJson(r.data as Map<String, dynamic>);
+      });
+
+  Future<void> deleteDocument(int id) =>
+      _call(() => _dio.delete('/documents/$id/'));
+
+  /// method: add_tag, remove_tag, modify_tags, set_correspondent,
+  /// set_document_type, set_storage_path, delete, reprocess …
+  Future<void> bulkEdit(
+          List<int> ids, String method, Map<String, dynamic> parameters) =>
+      _call(() => _dio.post('/documents/bulk_edit/', data: {
+            'documents': ids,
+            'method': method,
+            'parameters': parameters,
+          }));
+
+  // -------------------------------------------------------------------------
+  // Dokument-Werkzeuge (Drehen, Zusammenfügen, Seiten bearbeiten …)
+  // -------------------------------------------------------------------------
+
+  /// Paperless 3 hat dafür eigene Endpunkte (/documents/rotate/ …); ältere
+  /// Server kennen nur bulk_edit mit „method“. Erst den neuen Weg versuchen,
+  /// bei 404/405 den alten. Ergebnis: Task-ID, falls der Server eine nennt.
+  Future<String?> documentOperation(
+      String operation, List<int> ids, Map<String, dynamic> parameters) async {
+    try {
+      final r = await _dio.post('/documents/$operation/',
+          data: {'documents': ids, ...parameters});
+      final d = r.data;
+      return d is Map ? d['task_id'] as String? : null;
+    } on DioException catch (e) {
+      final code = e.response?.statusCode;
+      if (code != 404 && code != 405) throw ApiException.from(e);
+    }
+    return _call(() async {
+      final r = await _dio.post('/documents/bulk_edit/', data: {
+        'documents': ids,
+        'method': operation,
+        'parameters': parameters,
+      });
+      final d = r.data;
+      return d is Map ? d['task_id'] as String? : null;
+    });
+  }
+
+  /// Mehrere Dokumente als ZIP. [content]: archive, originals, both.
+  Future<Uint8List> bulkDownload(List<int> ids, {String content = 'archive'}) =>
+      _call(() async {
+        final r = await _dio.post<List<int>>('/documents/bulk_download/',
+            data: {'documents': ids, 'content': content, 'compression': 'deflated'},
+            options: Options(
+                responseType: ResponseType.bytes,
+                receiveTimeout: const Duration(minutes: 10)));
+        return Uint8List.fromList(r.data ?? const []);
+      });
+
+  // -------------------------------------------------------------------------
+  // Papierkorb
+  // -------------------------------------------------------------------------
+
+  Future<PageResult<Document>> trash({int page = 1}) => _call(() async {
+        final r = await _dio.get('/trash/', queryParameters: {'page': page, 'page_size': 100});
+        final d = r.data as Map;
+        return PageResult(
+          (d['count'] ?? 0) as int,
+          d['next'] != null,
+          (d['results'] as List)
+              .whereType<Map<String, dynamic>>()
+              .map(Document.fromJson)
+              .toList(),
+        );
+      });
+
+  Future<void> restoreFromTrash(List<int> ids) => _call(
+      () => _dio.post('/trash/', data: {'documents': ids, 'action': 'restore'}));
+
+  /// Endgültig löschen – [ids] null = Papierkorb leeren.
+  Future<void> emptyTrash([List<int>? ids]) => _call(() => _dio.post('/trash/',
+      data: {'action': 'empty', 'documents': ?ids}));
+
+  // -------------------------------------------------------------------------
+  // Verlauf, technische Angaben, Versionen
+  // -------------------------------------------------------------------------
+
+  Future<List<HistoryEntry>> history(int id) => _call(() async {
+        final r = await _dio.get('/documents/$id/history/');
+        return (r.data as List)
+            .whereType<Map<String, dynamic>>()
+            .map(HistoryEntry.fromJson)
+            .toList();
+      });
+
+  Future<DocMetadata> metadata(int id) => _call(() async {
+        final r = await _dio.get('/documents/$id/metadata/');
+        return DocMetadata.fromJson(r.data as Map<String, dynamic>);
+      });
+
+  /// Neue Version hochladen (Paperless ≥ 3.0). Liefert die Task-ID.
+  Future<String> uploadVersion(int id, File file, {String? label}) => _call(() async {
+        final name = file.uri.pathSegments.isNotEmpty ? file.uri.pathSegments.last : 'document';
+        final form = FormData.fromMap({
+          'document': await MultipartFile.fromFile(file.path, filename: name),
+          if (label != null && label.trim().isNotEmpty) 'version_label': label.trim(),
+        });
+        final r = await _dio.post('/documents/$id/update_version/',
+            data: form,
+            options: Options(sendTimeout: const Duration(minutes: 10)));
+        final d = r.data;
+        return d is String ? d.replaceAll('"', '') : '$d';
+      });
+
+  Future<void> setVersionLabel(int id, int versionId, String? label) => _call(() =>
+      _dio.patch('/documents/$id/versions/$versionId/', data: {'version_label': label}));
+
+  Future<void> deleteVersion(int id, int versionId) =>
+      _call(() => _dio.delete('/documents/$id/versions/$versionId/'));
+
+  Future<Suggestions> suggestions(int id) => _call(() async {
+        final r = await _dio.get('/documents/$id/suggestions/');
+        return Suggestions.fromJson(r.data as Map<String, dynamic>);
+      });
+
+  Future<List<Note>> notes(int id) => _call(() async {
+        final r = await _dio.get('/documents/$id/notes/');
+        return (r.data as List)
+            .whereType<Map<String, dynamic>>()
+            .map(Note.fromJson)
+            .toList();
+      });
+
+  Future<void> addNote(int id, String text) =>
+      _call(() => _dio.post('/documents/$id/notes/', data: {'note': text}));
+
+  Future<void> deleteNote(int id, int noteId) => _call(
+      () => _dio.delete('/documents/$id/notes/', queryParameters: {'id': noteId}));
+
+  String thumbUrl(int id) => '$baseUrl/api/documents/$id/thumb/';
+  String previewUrl(int id, {int? version}) =>
+      '$baseUrl/api/documents/$id/preview/${version != null ? '?version=$version' : ''}';
+  String webUrl(int id) => '$baseUrl/documents/$id/details';
+
+  /// Datei herunterladen (archivierte PDF oder Original).
+  Future<void> download(int id, String targetPath,
+          {bool original = false,
+          void Function(int received, int total)? onProgress}) =>
+      _call(() => _dio.download(
+            '/documents/$id/download/',
+            targetPath,
+            queryParameters: {if (original) 'original': 'true'},
+            onReceiveProgress: onProgress,
+          ));
+
+  // -------------------------------------------------------------------------
+  // Upload
+  // -------------------------------------------------------------------------
+
+  /// Gibt die Task-ID der Verarbeitung zurück.
+  Future<String> upload(
+    File file,
+    UploadMeta meta, {
+    void Function(int sent, int total)? onProgress,
+    CancelToken? cancel,
+  }) =>
+      _call(() async {
+        final name = file.uri.pathSegments.isNotEmpty
+            ? file.uri.pathSegments.last
+            : 'document';
+        final form = FormData();
+        form.files.add(MapEntry(
+            'document', await MultipartFile.fromFile(file.path, filename: name)));
+        if (meta.title?.trim().isNotEmpty ?? false) {
+          form.fields.add(MapEntry('title', meta.title!.trim()));
+        }
+        if (meta.created != null) {
+          form.fields.add(MapEntry('created', formatApiDate(meta.created!)));
+        }
+        if (meta.correspondent != null) {
+          form.fields.add(MapEntry('correspondent', '${meta.correspondent}'));
+        }
+        if (meta.documentType != null) {
+          form.fields.add(MapEntry('document_type', '${meta.documentType}'));
+        }
+        if (meta.storagePath != null) {
+          form.fields.add(MapEntry('storage_path', '${meta.storagePath}'));
+        }
+        for (final t in meta.tags) {
+          form.fields.add(MapEntry('tags', '$t'));
+        }
+        if (meta.asn != null) {
+          form.fields.add(MapEntry('archive_serial_number', '${meta.asn}'));
+        }
+        final r = await _dio.post(
+          '/documents/post_document/',
+          data: form,
+          onSendProgress: onProgress,
+          cancelToken: cancel,
+          options: Options(
+            sendTimeout: const Duration(minutes: 10),
+            receiveTimeout: const Duration(minutes: 2),
+          ),
+        );
+        final d = r.data;
+        return d is String ? d.replaceAll('"', '') : '$d';
+      });
+
+  Future<TaskStatus?> task(String taskId) => _call(() async {
+        final r =
+            await _dio.get('/tasks/', queryParameters: {'task_id': taskId});
+        final d = r.data;
+        final list = d is List ? d : (d is Map ? d['results'] as List? : null);
+        if (list == null || list.isEmpty) return null;
+        return TaskStatus.fromJson(list.first as Map<String, dynamic>);
+      });
+
+  // -------------------------------------------------------------------------
+  // Paperless-KI (ab 3.0, nur wenn auf dem Server eingeschaltet)
+  // -------------------------------------------------------------------------
+
+  /// Trennt die gestreamte Antwort von den angehängten Quellen
+  /// (src/paperless_ai/chat.py: CHAT_METADATA_DELIMITER).
+  static const chatMetadataDelimiter = '\n\n__PAPERLESS_CHAT_METADATA__';
+
+  /// Frage an die KI – über ein Dokument ([documentId]) oder das ganze
+  /// Archiv. Liefert den jeweils bisherigen Antworttext; das letzte Element
+  /// hat `done` und ggf. die Quellen.
+  Stream<ChatChunk> chat(String question, {int? documentId, CancelToken? cancel}) async* {
+    final Response<ResponseBody> r;
+    try {
+      r = await _dio.post<ResponseBody>(
+        '/documents/chat/',
+        data: {'q': question, 'document_id': ?documentId},
+        cancelToken: cancel,
+        options: Options(
+          responseType: ResponseType.stream,
+          receiveTimeout: const Duration(minutes: 5),
+        ),
+      );
+    } on DioException catch (e) {
+      // Fehlertext steckt im Stream – lesen, damit er angezeigt werden kann.
+      final body = e.response?.data;
+      if (body is ResponseBody) {
+        final text = await utf8.decodeStream(body.stream);
+        throw ApiException(
+            e.response?.statusCode == 400 && text.contains('AI is required')
+                ? ApiErrorKind.aiDisabled
+                : ApiException.from(e).kind,
+            text.length < 300 ? text : '',
+            e.response?.statusCode);
+      }
+      throw ApiException.from(e);
+    }
+    var raw = '';
+    await for (final part in r.data!.stream.cast<List<int>>().transform(utf8.decoder)) {
+      raw += part;
+      yield ChatChunk(_visibleChatText(raw));
+    }
+    yield parseChatResponse(raw);
+  }
+
+  /// Text ohne Quellen-Anhang; ein angefangener Trenner am Ende wird
+  /// zurückgehalten, damit er nicht kurz aufblitzt.
+  static String _visibleChatText(String raw) {
+    final i = raw.indexOf(chatMetadataDelimiter);
+    if (i >= 0) return raw.substring(0, i);
+    for (var n = chatMetadataDelimiter.length - 1; n > 0; n--) {
+      if (raw.endsWith(chatMetadataDelimiter.substring(0, n))) {
+        return raw.substring(0, raw.length - n);
+      }
+    }
+    return raw;
+  }
+
+  static ChatChunk parseChatResponse(String raw) {
+    final i = raw.indexOf(chatMetadataDelimiter);
+    if (i < 0) return ChatChunk(raw, done: true);
+    final text = raw.substring(0, i);
+    try {
+      final meta = jsonDecode(raw.substring(i + chatMetadataDelimiter.length));
+      final refs = ((meta is Map ? meta['references'] : null) as List? ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .map(ChatReference.fromJson)
+          .toList();
+      return ChatChunk(text, references: refs, done: true);
+    } catch (_) {
+      return ChatChunk(text, done: true);
+    }
+  }
+
+  Future<AiSuggestions> aiSuggestions(int id) => _call(() async {
+        final r = await _dio.get('/documents/$id/ai_suggestions/',
+            options: Options(receiveTimeout: const Duration(minutes: 3)));
+        return AiSuggestions.fromJson(r.data as Map<String, dynamic>);
+      });
+
+  // -------------------------------------------------------------------------
+  // Suche
+  // -------------------------------------------------------------------------
+
+  Future<List<String>> autocomplete(String term) => _call(() async {
+        final r = await _dio.get('/search/autocomplete/',
+            queryParameters: {'term': term, 'limit': 8});
+        return (r.data as List).map((e) => '$e').toList();
+      });
+
+  /// Globale Suche (Paperless ≥ 2.7). Fällt bei älteren Servern auf eine
+  /// Titel-/Inhaltssuche in den Dokumenten zurück.
+  Future<GlobalSearchResult> globalSearch(String query) async {
+    try {
+      final r = await _dio.get('/search/',
+          queryParameters: {'query': query, 'db_only': 'true'});
+      final d = r.data as Map;
+      List<Map<String, dynamic>> list(String k) =>
+          ((d[k] as List?) ?? const []).whereType<Map<String, dynamic>>().toList();
+      return GlobalSearchResult(
+        documents: list('documents').map(Document.fromJson).toList(),
+        tags: list('tags').map(Tag.fromJson).toList(),
+        correspondents: list('correspondents').map(NamedObject.fromJson).toList(),
+        documentTypes: list('document_types').map(NamedObject.fromJson).toList(),
+        storagePaths: list('storage_paths').map(NamedObject.fromJson).toList(),
+      );
+    } on DioException catch (e) {
+      if (e.response?.statusCode != 404) throw ApiException.from(e);
+      final page = await documents(
+          DocumentQuery(baseParams: {'title_content': query}),
+          pageSize: 10);
+      return GlobalSearchResult(documents: page.results);
+    }
+  }
+}
