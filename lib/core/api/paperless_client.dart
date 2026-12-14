@@ -244,6 +244,13 @@ class PaperlessClient {
       client._isAdmin = user is Map && user['is_superuser'] == true;
       final settings = (r.data as Map)['settings'];
       client._aiEnabled = settings is Map && settings['ai_enabled'] == true;
+      final theme = settings is Map ? settings['theme'] : null;
+      final color = theme is Map ? theme['color'] : null;
+      client._themeColor = color is String && color.isNotEmpty ? color : null;
+      final logo = settings is Map ? settings['app_logo'] : null;
+      client._appLogo = logo is String && logo.isNotEmpty ? logo : null;
+      final title = settings is Map ? settings['app_title'] : null;
+      client._appTitle = title is String && title.isNotEmpty ? title : null;
       return client;
     } catch (e) {
       final ex = ApiException.from(e);
@@ -260,6 +267,35 @@ class PaperlessClient {
   int? _userId;
   bool _aiEnabled = false;
   bool _isAdmin = false;
+  String? _themeColor;
+  String? _appLogo;
+  String? _appTitle;
+
+  /// Eigener Titel aus der Paperless-Konfiguration (null = Standard).
+  String? get appTitle => _appTitle;
+
+  /// Pfad des eigenen Logos (z. B. /logo/firma.png) oder null.
+  String? get appLogoPath => _appLogo;
+
+  /// Lädt das eigene Logo der Weboberfläche. Liefert (Bytes, istSvg) oder null.
+  Future<(Uint8List, bool)?> appLogo() async {
+    final path = _appLogo;
+    if (path == null) return null;
+    final url = path.startsWith('http') ? path : '$baseUrl${path.startsWith('/') ? '' : '/'}$path';
+    try {
+      final r = await _dio.get<List<int>>(url, options: Options(responseType: ResponseType.bytes));
+      final bytes = Uint8List.fromList(r.data ?? const []);
+      if (bytes.isEmpty) return null;
+      final type = r.headers.value('content-type') ?? '';
+      final svg = type.contains('svg') || path.toLowerCase().split('?').first.endsWith('.svg');
+      return (bytes, svg);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Designfarbe der Paperless-Weboberfläche (#rrggbb) oder null.
+  String? get themeColor => _themeColor;
   ServerInfo get info => ServerInfo(
     _serverVersion,
     apiVersion,
@@ -301,6 +337,36 @@ class PaperlessClient {
 
   Future<void> processMailAccount(int id) =>
       _call(() => _dio.post('/mail_accounts/$id/process/'));
+
+  /// Reihenfolge der gespeicherten Ansichten aus den UI-Einstellungen
+  /// (gemeinsam mit der Weboberfläche). [where]: 'dashboard' oder 'sidebar'.
+  Future<List<int>> viewOrder(String where) => _call(() async {
+    final r = await _dio.get('/ui_settings/');
+    final sv = ((r.data as Map)['settings'] as Map?)?['saved_views'];
+    final list = sv is Map ? sv['${where}_views_sort_order'] : null;
+    return [for (final e in (list is List ? list : const [])) if (e is int) e];
+  });
+
+  Future<void> setViewOrder(String where, List<int> ids) => _call(() async {
+    // POST ersetzt alle Einstellungen – daher zuerst lesen und nur den Schlüssel ändern.
+    final r = await _dio.get('/ui_settings/');
+    final settings = Map<String, dynamic>.from(((r.data as Map)['settings'] as Map?) ?? const {});
+    final sv = Map<String, dynamic>.from((settings['saved_views'] as Map?) ?? const {});
+    sv['${where}_views_sort_order'] = ids;
+    settings['saved_views'] = sv;
+    await _dio.post('/ui_settings/', data: {'settings': settings});
+  });
+
+  /// Systemzustand (nur Administratoren): Speicher, Datenbank, Index,
+  /// Klassifikator, Integritätsprüfung.
+  Future<Map<String, dynamic>> systemStatus() => _call(() async {
+    final r = await _dio.get('/status/');
+    return Map<String, dynamic>.from(r.data as Map);
+  });
+
+  /// Wartungsaufgabe starten: check_sanity, index_optimize, train_classifier.
+  Future<void> runTask(String name) =>
+      _call(() => _dio.post('/tasks/run/', data: {'task_name': name}));
 
   // -------------------------------------------------------------------------
   // Hilfen

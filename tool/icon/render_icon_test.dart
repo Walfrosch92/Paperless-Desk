@@ -9,7 +9,8 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-Future<void> render(WidgetTester tester, String path, {required double inset, bool shadow = false}) async {
+Future<void> render(WidgetTester tester, String path,
+    {required double inset, bool shadow = false, Brightness brightness = Brightness.light, bool rounded = true}) async {
   final key = GlobalKey();
   await tester.pumpWidget(Center(
     child: RepaintBoundary(
@@ -21,12 +22,12 @@ Future<void> render(WidgetTester tester, String path, {required double inset, bo
           padding: EdgeInsets.all(inset),
           child: DecoratedBox(
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular((1024 - 2 * inset) * 0.23),
+              borderRadius: BorderRadius.circular(rounded ? (1024 - 2 * inset) * 0.23 : 0),
               boxShadow: shadow
                   ? [BoxShadow(color: Colors.black.withValues(alpha: 0.28), blurRadius: 28, offset: const Offset(0, 12))]
                   : null,
             ),
-            child: AppMark(size: 1024 - 2 * inset),
+            child: AppMark(size: 1024 - 2 * inset, brightness: brightness, rounded: rounded),
           ),
         ),
       ),
@@ -46,6 +47,9 @@ void main() {
     tester.view.devicePixelRatio = 1;
     // macOS: Raster von Big Sur (824 px Körper, Schatten).
     await render(tester, 'tool/icon/icon_macos.png', inset: 100);
+    // macOS 26+: randlose Ebenen für Icon Composer (hell/dunkel), das System rundet selbst.
+    await render(tester, 'macos/Runner/AppIcon.icon/Assets/light.png', inset: 0, rounded: false);
+    await render(tester, 'macos/Runner/AppIcon.icon/Assets/dark.png', inset: 0, rounded: false, brightness: Brightness.dark);
     // Windows: fast randlos.
     await render(tester, 'tool/icon/icon_windows.png', inset: 24);
   });

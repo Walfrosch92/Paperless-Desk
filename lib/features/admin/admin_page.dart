@@ -14,6 +14,8 @@ import '../../shared/pickers.dart';
 import '../../shared/widgets.dart';
 import '../manage/manage_page.dart' show matchLabel;
 import 'admin_strings.dart';
+import 'permission_matrix.dart';
+import 'system_status.dart';
 
 typedef Json = Map<String, dynamic>;
 
@@ -38,7 +40,7 @@ class AdminPage extends ConsumerWidget {
     final scheme = Theme.of(context).colorScheme;
     final t = Theme.of(context).textTheme;
     return DefaultTabController(
-      length: 3,
+      length: 4,
       child: ColoredBox(
         color: surfaces.list,
         child: Column(
@@ -85,12 +87,13 @@ class AdminPage extends ConsumerWidget {
                   Tab(text: s.workflows),
                   Tab(text: s.mail),
                   Tab(text: s.usersGroups),
+                  Tab(text: s.system),
                 ],
               ),
             ),
             Divider(height: 1, color: surfaces.hairline),
             const Expanded(
-              child: TabBarView(children: [_Workflows(), _Mail(), _Users()]),
+              child: TabBarView(children: [_Workflows(), _Mail(), _Users(), SystemStatusView()]),
             ),
           ],
         ),
@@ -1570,11 +1573,6 @@ class _Users extends ConsumerWidget {
             );
           },
         ),
-        const SizedBox(height: 10),
-        Text(
-          s.groupPermsHint,
-          style: TextStyle(fontSize: 12, color: Surfaces.of(context).muted),
-        ),
       ],
     );
   }
@@ -1597,8 +1595,12 @@ Future<void> _editUser(
           'is_superuser': false,
           'is_staff': false,
           'groups': <int>[],
+          'user_permissions': <String>[],
         }
       : _copy(existing);
+  u['user_permissions'] = _perms(u['user_permissions']).toList();
+  // Rechte aus Gruppen: „documents.view_document“ → „view_document“.
+  final inherited = _perms(u['inherited_permissions']);
   final pw = <String, dynamic>{'password': ''};
 
   await showDialog<bool>(
@@ -1618,6 +1620,7 @@ Future<void> _editUser(
           'is_superuser',
           'is_staff',
           'groups',
+          'user_permissions',
         ])
           k: u[k],
         if ('${pw['password']}'.isNotEmpty) 'password': pw['password'],
@@ -1665,6 +1668,14 @@ Future<void> _editUser(
                 ),
             ],
           ),
+          if (u['is_superuser'] != true) ...[
+            const SizedBox(height: 14),
+            PermissionMatrix(
+              perms: _perms(u['user_permissions']),
+              inherited: inherited,
+              onChanged: (v) => setState(() => u['user_permissions'] = v.toList()),
+            ),
+          ],
         ];
       },
     ),
@@ -1677,19 +1688,35 @@ Future<void> _editGroup(
   Json? existing,
 ) async {
   final s = context.s;
-  final g = existing == null ? <String, dynamic>{'name': ''} : _copy(existing);
+  final g = existing == null
+      ? <String, dynamic>{'name': '', 'permissions': <String>[]}
+      : _copy(existing);
+  g['permissions'] = _perms(g['permissions']).toList();
   await showDialog<bool>(
     context: context,
     builder: (_) => _EditorDialog(
       title: existing == null ? s.newGroup : '${g['name']}',
-      width: 420,
       canSave: () => '${g['name']}'.trim().isNotEmpty,
       onSave: () => _save(context, ref, 'groups', _int(g['id']), {
         'name': '${g['name']}'.trim(),
+        'permissions': g['permissions'],
       }),
       body: (setState) => [
         _Text(g, 'name', s.groupName, onChanged: () => setState(() {})),
+        const SizedBox(height: 10),
+        PermissionMatrix(
+          perms: _perms(g['permissions']),
+          onChanged: (v) => setState(() => g['permissions'] = v.toList()),
+        ),
       ],
     ),
   );
 }
+
+
+/// Rechte-Codenamen ohne App-Präfix („documents.view_document“ → „view_document“).
+Set<String> _perms(Object? v) => {
+      if (v is List)
+        for (final e in v)
+          if (e is String) e.contains('.') ? e.split('.').last : e,
+    };

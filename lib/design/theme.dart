@@ -25,6 +25,7 @@ final double kTitlebarInset = Platform.isMacOS ? 28 : 0;
 
 const kRadius = 10.0;
 const kSidebarWidth = 236.0;
+const kSlimSidebarWidth = 60.0;
 const kInspectorWidth = 340.0;
 
 @immutable
@@ -71,17 +72,21 @@ class Surfaces extends ThemeExtension<Surfaces> {
   }
 }
 
-ThemeData buildTheme(Brightness brightness) {
+ThemeData buildTheme(Brightness brightness, {Color? seed}) {
   final dark = brightness == Brightness.dark;
+  final accent = seed ?? kSeed;
+  final custom = seed != null && seed != kSeed;
+  // Neutrale Flächen leicht in Richtung Designfarbe tönen.
+  Color tint(Color base, double a) => custom ? Color.alphaBlend(accent.withValues(alpha: a), base) : base;
   final scheme = ColorScheme.fromSeed(
-    seedColor: kSeed,
+    seedColor: accent,
     brightness: brightness,
     dynamicSchemeVariant: DynamicSchemeVariant.tonalSpot,
   );
 
   final surfaces = dark
       ? Surfaces(
-          sidebar: const Color(0xFF1B1E1D),
+          sidebar: tint(const Color(0xFF1B1E1D), 0.03),
           list: const Color(0xFF202322),
           canvas: const Color(0xFF151716),
           inspector: const Color(0xFF202322),
@@ -91,13 +96,13 @@ ThemeData buildTheme(Brightness brightness) {
           muted: const Color(0xFF9AA29E),
         )
       : Surfaces(
-          sidebar: const Color(0xFFF1F3F1),
+          sidebar: tint(const Color(0xFFF1F3F1), 0.03),
           list: Colors.white,
           canvas: const Color(0xFFE6E9E7),
           inspector: const Color(0xFFFBFCFB),
           hairline: const Color(0xFFDDE1DE),
-          selection: const Color(0xFFD9ECE4),
-          selectionText: const Color(0xFF16453A),
+          selection: custom ? Color.alphaBlend(accent.withValues(alpha: 0.18), Colors.white) : const Color(0xFFD9ECE4),
+          selectionText: custom ? scheme.onPrimaryContainer : const Color(0xFF16453A),
           muted: const Color(0xFF66706B),
         );
 

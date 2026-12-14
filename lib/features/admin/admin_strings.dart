@@ -9,25 +9,25 @@ extension AdminStrings on S {
     'Nur für Administratoren sichtbar.',
     'Only visible to administrators.',
   );
-  String get workflows => _t('Workflows', 'Workflows');
-  String get mail => _t('Mail', 'Mail');
+  String get workflows => _t('Arbeitsabläufe', 'Workflows');
+  String get mail => _t('E-Mail', 'Mail');
   String get usersGroups => _t('Benutzer & Gruppen', 'Users & groups');
-  String get newWorkflow => _t('Neuer Workflow', 'New workflow');
-  String get editWorkflow => _t('Workflow bearbeiten', 'Edit workflow');
-  String get noWorkflows => _t('Noch keine Workflows', 'No workflows yet');
+  String get newWorkflow => _t('Neuer Arbeitsablauf', 'New workflow');
+  String get editWorkflow => _t('Arbeitsablauf bearbeiten', 'Edit workflow');
+  String get noWorkflows => _t('Noch keine Arbeitsabläufe', 'No workflows yet');
   String get order => _t('Reihenfolge', 'Order');
-  String get enabled => _t('Aktiv', 'Enabled');
+  String get enabled => _t('Aktiviert', 'Enabled');
   String get triggers => _t('Auslöser', 'Triggers');
   String get actions => _t('Aktionen', 'Actions');
   String get addTrigger => _t('Auslöser hinzufügen', 'Add trigger');
   String get addAction => _t('Aktion hinzufügen', 'Add action');
   String get trigConsumption =>
-      _t('Verarbeitung beginnt', 'Consumption started');
+      _t('Verarbeitung gestartet', 'Consumption started');
   String get trigAdded => _t('Dokument hinzugefügt', 'Document added');
-  String get trigUpdated => _t('Dokument geändert', 'Document updated');
-  String get trigScheduled => _t('Zeitgesteuert', 'Scheduled');
+  String get trigUpdated => _t('Dokument aktualisiert', 'Document updated');
+  String get trigScheduled => _t('Geplant', 'Scheduled');
   String get sources => _t('Quellen', 'Sources');
-  String get srcFolder => _t('Ablageordner', 'Consume folder');
+  String get srcFolder => _t('Importordner', 'Consume folder');
   String get srcApi => _t('API-Upload', 'API upload');
   String get srcMail => _t('E-Mail-Abruf', 'Mail fetch');
   String get srcWeb => _t('Weboberfläche', 'Web UI');
@@ -35,14 +35,14 @@ extension AdminStrings on S {
       _t('Dateiname (Muster, z. B. *.pdf)', 'File name (pattern, e.g. *.pdf)');
   String get filterPath => _t('Pfad (Muster)', 'Path (pattern)');
   String get filterHasTags =>
-      _t('Hat einen dieser Tags', 'Has any of these tags');
+      _t('Hat beliebige dieser Tags', 'Has any of these tags');
   String get contentMatch => _t('Inhalt', 'Content');
-  String get offsetDays => _t('Versatz in Tagen', 'Offset days');
+  String get offsetDays => _t('Verzögerung (Tage)', 'Offset days');
   String get dateField => _t('Bezugsdatum', 'Date field');
-  String get recurring => _t('Wiederholen', 'Recurring');
+  String get recurring => _t('Wiederkehrend', 'Recurring');
   String get intervalDays => _t('alle … Tage', 'every … days');
-  String get actAssign => _t('Zuweisen', 'Assignment');
-  String get actRemove => _t('Entfernen', 'Removal');
+  String get actAssign => _t('Zuordnung', 'Assignment');
+  String get actRemove => _t('Entfernung', 'Removal');
   String get actEmail => _t('E-Mail', 'Email');
   String get actWebhook => _t('Webhook', 'Webhook');
   String get actOther => _t('Weitere Aktion', 'Other action');
@@ -62,7 +62,7 @@ extension AdminStrings on S {
       _t('Dokumenttyp entfernen', 'Remove document type');
   String get removeStoragePath =>
       _t('Speicherpfad entfernen', 'Remove storage path');
-  String get removeOwner => _t('Besitzer entfernen', 'Remove owner');
+  String get removeOwner => _t('Eigentümer entfernen', 'Remove owner');
   String get removePermissions =>
       _t('Alle Rechte entfernen', 'Remove all permissions');
   String get choose => _t('Auswählen …', 'Choose …');
@@ -75,18 +75,18 @@ extension AdminStrings on S {
   String get saved => _t('Gespeichert', 'Saved');
 
   // Mail
-  String get mailAccounts => _t('Mail-Konten', 'Mail accounts');
-  String get mailRules => _t('Mail-Regeln', 'Mail rules');
+  String get mailAccounts => _t('E-Mail-Konten', 'Mail accounts');
+  String get mailRules => _t('E-Mail-Regeln', 'Mail rules');
   String get newAccount => _t('Neues Konto', 'New account');
   String get newRule => _t('Neue Regel', 'New rule');
-  String get noAccounts => _t('Noch keine Mail-Konten', 'No mail accounts yet');
-  String get noRules => _t('Noch keine Mail-Regeln', 'No mail rules yet');
+  String get noAccounts => _t('Noch keine E-Mail-Konten', 'No mail accounts yet');
+  String get noRules => _t('Noch keine E-Mail-Regeln', 'No mail rules yet');
   String get imapServer => _t('IMAP-Server', 'IMAP server');
   String get port => _t('Port', 'Port');
   String get security => _t('Verschlüsselung', 'Security');
   String get secNone => _t('Keine', 'None');
   String get username => _t('Benutzername', 'Username');
-  String get password => _t('Passwort', 'Password');
+  String get password => _t('Kennwort', 'Password');
   String get passwordKeep =>
       _t('leer lassen = unverändert', 'leave empty to keep');
   String get charset => _t('Zeichensatz', 'Character set');
@@ -105,12 +105,12 @@ extension AdminStrings on S {
   String get filterTo => _t('Empfänger enthält', 'To contains');
   String get filterSubject => _t('Betreff enthält', 'Subject contains');
   String get filterBody => _t('Text enthält', 'Body contains');
-  String get maxAge => _t('Höchstalter (Tage)', 'Maximum age (days)');
+  String get maxAge => _t('Maximales Alter (Tage)', 'Maximum age (days)');
   String get attachmentType => _t('Anhänge', 'Attachments');
   String get attOnlyAttachments => _t('Nur Anhänge', 'Only attachments');
   String get attEverything =>
       _t('Alle Dateien inkl. eingebetteter', 'All files incl. inline');
-  String get scope => _t('Verarbeiten', 'Consumption scope');
+  String get scope => _t('Verarbeitungsumfang', 'Consumption scope');
   String get scopeAttachments => _t('Nur Anhänge', 'Only attachments');
   String get scopeEml => _t('Ganze Mail als .eml', 'Full mail as .eml');
   String get scopeEverything => _t('Mail und Anhänge', 'Mail and attachments');
@@ -132,7 +132,7 @@ extension AdminStrings on S {
   String get corrName => _t('Absender-Name', 'Sender name');
   String get corrCustom => _t('Fester Korrespondent', 'Fixed correspondent');
   String get ownerFromRule => _t(
-    'Besitzer der Regel als Dokumentbesitzer',
+    'Eigentümer der Regel als Dokumenteigentümer',
     'Rule owner becomes document owner',
   );
 
@@ -149,10 +149,69 @@ extension AdminStrings on S {
   String get groupName => _t('Name der Gruppe', 'Group name');
   String get you => _t('du', 'you');
   String get inactive => _t('inaktiv', 'inactive');
-  String get groupPermsHint => _t(
-    'Einzelrechte für Gruppen und Benutzer legst du in der Weboberfläche fest.',
-    'Fine-grained permissions for groups and users are set in the web interface.',
-  );
   String nUsers(int n) =>
       _t(n == 1 ? '1 Benutzer' : '$n Benutzer', n == 1 ? '1 user' : '$n users');
+
+  // Globale Rechte (wie Weboberfläche)
+  String get permissionsGlobal => _t('Berechtigungen', 'Permissions');
+  String get permissionsGlobalHint => _t(
+    'Globale Rechte für alle Objekte dieser Art. Ausgegraute Häkchen kommen aus einer Gruppe.',
+    'Global permissions for all objects of a type. Greyed-out checks are inherited from a group.',
+  );
+  String get permAll => _t('Alle', 'All');
+  String get permView => _t('Anzeigen', 'View');
+  String get permAdd => _t('Hinzufügen', 'Add');
+  String get permChange => _t('Bearbeiten', 'Change');
+  String get permDelete => _t('Löschen', 'Delete');
+  String permType(String model) => switch (model) {
+    'document' => _t('Dokument', 'Document'),
+    'tag' => _t('Tag', 'Tag'),
+    'correspondent' => _t('Korrespondent', 'Correspondent'),
+    'documenttype' => _t('Dokumenttyp', 'Document Type'),
+    'storagepath' => _t('Speicherpfad', 'Storage Path'),
+    'savedview' => _t('Gespeicherte Ansicht', 'Saved View'),
+    'paperlesstask' => _t('Aufgabe', 'Task'),
+    'applicationconfiguration' => _t('Anwendungskonfiguration', 'App Config'),
+    'uisettings' => _t('UI-Einstellungen', 'UI Settings'),
+    'logentry' => _t('Verlauf', 'History'),
+    'note' => _t('Notiz', 'Note'),
+    'mailaccount' => _t('E-Mail-Konto', 'Mail Account'),
+    'mailrule' => _t('E-Mail-Regel', 'Mail Rule'),
+    'user' => _t('Benutzer', 'User'),
+    'group' => _t('Gruppe', 'Group'),
+    'sharelink' => _t('Linkfreigabe', 'Share Link'),
+    'customfield' => _t('Zusatzfeld', 'Custom Field'),
+    'workflow' => _t('Arbeitsablauf', 'Workflow'),
+    'processedmail' => _t('Verarbeitete E-Mail', 'Processed Mail'),
+    _ => model,
+  };
+
+  // Systemzustand
+  String get system => _t('System', 'System');
+  String get systemStatus => _t('Systemstatus', 'System Status');
+  String get environment => _t('Umgebung', 'Environment');
+  String get paperlessVersion => _t('Paperless-ngx-Version', 'Paperless-ngx Version');
+  String get installType => _t('Installationsart', 'Install Type');
+  String get serverOs => _t('Server-Betriebssystem', 'Server OS');
+  String get mediaStorage => _t('Medienspeicher', 'Media Storage');
+  String storageFree(String avail, String total) =>
+      _t('$avail frei von $total', '$avail available of $total');
+  String get database => _t('Datenbank', 'Database');
+  String get dbStatus => _t('Status', 'Status');
+  String get migrations => _t('Migrationen', 'Migration Status');
+  String get migrationsOk => _t('Aktuell', 'Up to date');
+  String nPendingMigrations(int n) => _t('$n ausstehend', '$n pending');
+  String get tasksQueue => _t('Aufgabenwarteschlange', 'Tasks Queue');
+  String get redisStatus => _t('Redis-Status', 'Redis Status');
+  String get celeryStatus => _t('Celery-Status', 'Celery Status');
+  String get health => _t('Zustand', 'Health');
+  String get searchIndex => _t('Suchindex', 'Search Index');
+  String get classifier => _t('Klassifikator', 'Classifier');
+  String get sanityChecker => _t('Integritätsprüfung', 'Sanity Checker');
+  String lastRun(String when) => _t('Zuletzt: $when', 'Last run: $when');
+  String get runNow => _t('Jetzt ausführen', 'Run Task');
+  String get taskStarted => _t('Aufgabe gestartet – Ergebnis unter Aufgaben.', 'Task started – see Tasks for the result.');
+  String get statusOk => _t('OK', 'OK');
+  String get statusError => _t('Fehler', 'Error');
+  String get statusWarning => _t('Warnung', 'Warning');
 }

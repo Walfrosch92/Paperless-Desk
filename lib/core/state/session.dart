@@ -1,3 +1,5 @@
+import 'dart:ui' show Color;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../api/paperless_client.dart';
@@ -89,27 +91,55 @@ final clientProvider = Provider<PaperlessClient>((ref) {
 class AppSettings {
   final String language; // system | de | en
   final String theme; // system | light | dark
-  const AppSettings(this.language, this.theme);
+  final String? accent; // null | 'server' | '#rrggbb'
+  const AppSettings(this.language, this.theme, [this.accent]);
 }
 
 class AppSettingsNotifier extends Notifier<AppSettings> {
   ConfigStore get _config => ref.read(configProvider);
 
   @override
-  AppSettings build() => AppSettings(_config.language, _config.theme);
+  AppSettings build() => AppSettings(_config.language, _config.theme, _config.accent);
 
-  void reload() => state = AppSettings(_config.language, _config.theme);
+  void reload() => state = AppSettings(_config.language, _config.theme, _config.accent);
 
   Future<void> setLanguage(String v) async {
     await _config.setLanguage(v);
-    state = AppSettings(v, state.theme);
+    state = AppSettings(v, state.theme, state.accent);
   }
 
   Future<void> setTheme(String v) async {
     await _config.setTheme(v);
-    state = AppSettings(state.language, v);
+    state = AppSettings(state.language, v, state.accent);
+  }
+
+  Future<void> setAccent(String? v) async {
+    await _config.setAccent(v);
+    state = AppSettings(state.language, state.theme, v);
   }
 }
+
+Color? parseHexColor(String? s) {
+  if (s == null) return null;
+  final h = s.replaceFirst('#', '');
+  if (h.length != 6) return null;
+  final v = int.tryParse(h, radix: 16);
+  return v == null ? null : Color(0xFF000000 | v);
+}
+
+String colorToHexString(Color c) =>
+    '#${(c.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0')}';
+
+/// Tatsächliche Designfarbe (null = Standardgrün der App).
+final accentColorProvider = Provider<Color?>((ref) {
+  final a = ref.watch(appSettingsProvider).accent;
+  if (a == null) return null;
+  if (a == 'server') {
+    final s = ref.watch(sessionProvider).value;
+    return s is Connected ? parseHexColor(s.client.themeColor) : null;
+  }
+  return parseHexColor(a);
+});
 
 final appSettingsProvider = NotifierProvider<AppSettingsNotifier, AppSettings>(
   AppSettingsNotifier.new,

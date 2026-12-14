@@ -17,6 +17,8 @@ import '../settings/settings_dialog.dart';
 import '../upload/upload_actions.dart';
 import '../upload/upload_status.dart';
 import 'update_banner.dart';
+import '../../shared/server_logo.dart';
+import '../dashboard/dashboard_page.dart' show showReorderViews;
 
 class Sidebar extends ConsumerStatefulWidget {
   const Sidebar({super.key});
@@ -38,9 +40,13 @@ class _SidebarState extends ConsumerState<Sidebar> {
     final current = ref.watch(sidebarProvider);
     final inbox = ref.watch(inboxCountProvider).value;
     final client = ref.watch(clientProvider);
+    if (ref.watch(slimSidebarProvider)) return _SlimSidebar(current: current, inbox: inbox);
 
     final views = meta.savedViews.where((v) => v.showInSidebar).toList();
-    final viewList = views.isNotEmpty ? views : meta.savedViews;
+    final viewList = sortViews(
+      views.isNotEmpty ? views : meta.savedViews,
+      ref.watch(viewOrderProvider('sidebar')).value,
+    );
 
     Widget section(FilterKind kind, String title, List<Widget> children) {
       if (children.isEmpty) return const SizedBox.shrink();
@@ -53,11 +59,22 @@ class _SidebarState extends ConsumerState<Sidebar> {
                 setState(() => open ? _open.remove(kind) : _open.add(kind)),
             child: SectionLabel(
               title,
-              trailing: Icon(
-                open ? Icons.expand_less : Icons.expand_more,
-                size: 16,
-                color: surfaces.muted,
-              ),
+              trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                if (kind == FilterKind.view && open && viewList.length > 1)
+                  Tooltip(
+                    message: s.reorderViews,
+                    child: InkWell(
+                      onTap: () => showReorderViews(context, ref, 'sidebar', viewList),
+                      child: Icon(Icons.swap_vert, size: 15, color: surfaces.muted),
+                    ),
+                  ),
+                const SizedBox(width: 4),
+                Icon(
+                  open ? Icons.expand_less : Icons.expand_more,
+                  size: 16,
+                  color: surfaces.muted,
+                ),
+              ]),
             ),
           ),
           if (open) ...children,
@@ -72,6 +89,7 @@ class _SidebarState extends ConsumerState<Sidebar> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SizedBox(height: kTitlebarInset),
+          const ServerLogo(height: 34, padding: EdgeInsets.fromLTRB(16, 8, 16, 2)),
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
             child: FilledButton.icon(
@@ -277,6 +295,11 @@ class _SidebarState extends ConsumerState<Sidebar> {
                       ],
                     ),
                   ),
+                ),
+                ToolButton(
+                  icon: Icons.keyboard_double_arrow_left,
+                  tooltip: s.collapseSidebar,
+                  onPressed: () => ref.read(slimSidebarProvider.notifier).toggle(),
                 ),
                 ToolButton(
                   icon: Icons.settings_outlined,
@@ -524,3 +547,93 @@ Tag? sidebarTag(SidebarItem item, Metadata meta) =>
     item is FilterItem && item.kind == FilterKind.tag
     ? meta.tags[item.id]
     : null;
+
+
+/// Schmale Seitenleiste: nur Symbole mit Tooltip.
+class _SlimSidebar extends ConsumerWidget {
+  final SidebarItem current;
+  final int? inbox;
+  const _SlimSidebar({required this.current, required this.inbox});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = context.s;
+    final surfaces = Surfaces.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final tasks = ref.watch(openTaskCountProvider);
+    final entries = <(IconData, String, SidebarItem, int)>[
+      (Icons.space_dashboard_outlined, s.dashboard, const DashboardItem(), 0),
+      (Icons.inbox_outlined, s.inbox, const InboxItem(), inbox ?? 0),
+      (Icons.folder_copy_outlined, s.allDocuments, const AllItem(), 0),
+      if (ref.watch(aiEnabledProvider)) (Icons.auto_awesome_outlined, s.askArchive, const ChatItem(), 0),
+      (Icons.delete_outline, s.trash, const TrashItem(), 0),
+      (Icons.pending_actions_outlined, s.tasks, const TasksItem(), tasks),
+      (Icons.tune, s.manage, const ManageItem(), 0),
+      if (ref.watch(clientProvider).info.isAdmin)
+        (Icons.admin_panel_settings_outlined, s.admin, const AdminItem(), 0),
+    ];
+
+    Widget button(IconData icon, String tip, VoidCallback onTap, {bool selected = false, int badge = 0}) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: Tooltip(
+          message: tip,
+          preferBelow: false,
+          child: Material(
+            color: selected ? surfaces.selection : Colors.transparent,
+            borderRadius: BorderRadius.circular(8),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(8),
+              onTap: onTap,
+              child: SizedBox(
+                width: 40,
+                height: 36,
+                child: Center(
+                  child: Badge(
+                    isLabelVisible: badge > 0,
+                    label: Text('$badge'),
+                    offset: const Offset(6, -6),
+                    child: Icon(icon, size: 19, color: selected ? surfaces.selectionText : null),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      width: kSlimSidebarWidth,
+      color: surfaces.sidebar,
+      child: Column(children: [
+        SizedBox(height: kTitlebarInset),
+        const SizedBox(height: 8),
+        Tooltip(
+          message: s.upload,
+          child: IconButton.filled(
+            onPressed: () => pickAndUpload(context, ref),
+            icon: const Icon(Icons.upload_file_outlined, size: 19),
+            style: IconButton.styleFrom(backgroundColor: scheme.primary),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Expanded(
+          child: ListView(children: [
+            for (final (icon, label, item, badge) in entries)
+              Center(
+                child: button(icon, label, () => ref.read(sidebarProvider.notifier).select(item),
+                    selected: current == item, badge: badge),
+              ),
+          ]),
+        ),
+        Divider(height: 1, color: surfaces.hairline),
+        const SizedBox(height: 4),
+        button(Icons.keyboard_double_arrow_right, s.expandSidebar,
+            () => ref.read(slimSidebarProvider.notifier).toggle()),
+        button(Icons.settings_outlined, s.settings, () => showSettings(context)),
+        const SizedBox(height: 6),
+      ]),
+    );
+  }
+}

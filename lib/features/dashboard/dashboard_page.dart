@@ -6,8 +6,10 @@ import '../../core/api/models.dart';
 import '../../core/state/documents.dart';
 import '../../core/state/metadata.dart';
 import '../../core/state/server.dart';
+import '../../core/state/session.dart';
 import '../../design/theme.dart';
 import '../../l10n/strings.dart';
+import '../../shared/server_logo.dart';
 import '../../shared/pickers.dart';
 import '../../shared/widgets.dart';
 
@@ -30,11 +32,10 @@ class DashboardPage extends ConsumerWidget {
     final scheme = Theme.of(context).colorScheme;
     final t = Theme.of(context).textTheme;
     final stats = ref.watch(statisticsProvider);
-    final views = ref
-        .watch(metaProvider)
-        .savedViews
-        .where((v) => v.showOnDashboard)
-        .toList();
+    final views = sortViews(
+      ref.watch(metaProvider).savedViews.where((v) => v.showOnDashboard).toList(),
+      ref.watch(viewOrderProvider('dashboard')).value,
+    );
 
     return ColoredBox(
       color: surfaces.list,
@@ -53,6 +54,12 @@ class DashboardPage extends ConsumerWidget {
                 ),
                 const SizedBox(width: 10),
                 Expanded(child: Text(s.dashboard, style: t.titleMedium)),
+                if (views.length > 1)
+                  ToolButton(
+                    icon: Icons.swap_vert,
+                    tooltip: s.reorderViews,
+                    onPressed: () => showReorderViews(context, ref, 'dashboard', views),
+                  ),
                 ToolButton(
                   icon: Icons.refresh,
                   tooltip: s.reload,
@@ -66,6 +73,10 @@ class DashboardPage extends ConsumerWidget {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(24, 20, 24, 32),
               children: [
+                if (ref.watch(serverLogoProvider).value != null) ...[
+                  _Welcome(title: ref.watch(clientProvider).appTitle),
+                  const SizedBox(height: 20),
+                ],
                 stats.when(
                   loading: () => const SizedBox(
                     height: 96,
@@ -579,5 +590,96 @@ class _DocListCard extends ConsumerWidget {
         ],
       ),
     );
+  }
+}
+
+
+/// Kopf der Startseite mit dem eigenen Logo der Weboberfläche.
+class _Welcome extends StatelessWidget {
+  final String? title;
+  const _Welcome({this.title});
+
+  @override
+  Widget build(BuildContext context) {
+    final surfaces = Surfaces.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+      decoration: BoxDecoration(
+        color: surfaces.canvas,
+        borderRadius: BorderRadius.circular(kRadius),
+        border: Border.all(color: surfaces.hairline),
+      ),
+      child: Row(children: [
+        const ServerLogo(height: 56, maxWidth: 280),
+        if (title != null && title != 'Paperless-ngx') ...[
+          const SizedBox(width: 20),
+          Expanded(
+            child: Text(title!,
+                style: Theme.of(context).textTheme.titleLarge, overflow: TextOverflow.ellipsis),
+          ),
+        ],
+      ]),
+    );
+  }
+}
+
+
+/// Ansichten per Ziehen anordnen; gespeichert in den UI-Einstellungen von
+/// Paperless, gilt also auch in der Weboberfläche.
+Future<void> showReorderViews(
+  BuildContext context,
+  WidgetRef ref,
+  String where,
+  List<SavedView> views,
+) async {
+  final s = context.s;
+  final list = [...views];
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setState) => AlertDialog(
+        title: Text(s.reorderViews),
+        content: SizedBox(
+          width: 380,
+          height: (list.length * 44.0).clamp(88, 420),
+          child: ReorderableListView(
+            buildDefaultDragHandles: false,
+            onReorder: (a, b) => setState(() {
+              if (b > a) b--;
+              list.insert(b, list.removeAt(a));
+            }),
+            children: [
+              for (final (i, v) in list.indexed)
+                ListTile(
+                  key: ValueKey(v.id),
+                  dense: true,
+                  leading: const Icon(Icons.bookmark_border, size: 18),
+                  title: Text(v.name),
+                  trailing: ReorderableDragStartListener(
+                    index: i,
+                    child: const MouseRegion(
+                      cursor: SystemMouseCursors.grab,
+                      child: Icon(Icons.drag_handle, size: 18),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(s.cancel)),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(s.save)),
+        ],
+      ),
+    ),
+  );
+  if (ok != true) return;
+  try {
+    await ref.read(clientProvider).setViewOrder(where, [for (final v in list) v.id]);
+    ref.invalidate(viewOrderProvider(where));
+  } catch (e) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(errorText(s, e))));
+    }
   }
 }

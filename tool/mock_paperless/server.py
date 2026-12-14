@@ -32,7 +32,9 @@ storage_paths = [{"id": 1, "name": "Privat", "path": "privat/{title}"}]
 custom_fields = [{"id": 1, "name": "Betrag", "data_type": "monetary"},
                  {"id": 2, "name": "Bezahlt", "data_type": "boolean"}]
 saved_views = [{"id": 1, "name": "Rechnungen", "show_in_sidebar": True, "show_on_dashboard": True, "sort_field": "created",
-                "sort_reverse": True, "filter_rules": [{"rule_type": 6, "value": "2"}]}]
+                "sort_reverse": True, "filter_rules": [{"rule_type": 6, "value": "2"}]},
+               {"id": 2, "name": "Neueste", "show_in_sidebar": False, "show_on_dashboard": True, "sort_field": "added",
+                "sort_reverse": True, "filter_rules": []}]
 
 base = json.load(open(os.path.join(HERE, "docs.json")))
 meta = [  # corr, type, tags, created
@@ -73,10 +75,14 @@ logs = {"paperless": [
 ], "mail": ["[2026-12-14 07:00:00,000] [DEBUG] [paperless_mail] Checking mail accounts"],
    "celery": ["[2026-12-14 08:10:00,000] [INFO] Task documents.tasks.consume_file received"]}
 users = [{"id": 1, "username": "michael", "first_name": "Michael", "last_name": ""},
-         {"id": 2, "username": "anna", "first_name": "Anna", "last_name": "Muster"}]
-groups = [{"id": 1, "name": "Familie"}]
+         {"id": 2, "username": "anna", "first_name": "Anna", "last_name": "Muster", "groups": [1],
+          "user_permissions": ["add_document", "change_document"],
+          "inherited_permissions": ["documents.view_document", "documents.view_tag", "documents.view_correspondent"]}]
+groups = [{"id": 1, "name": "Familie", "permissions": ["view_document", "view_tag", "view_correspondent"]}]
 share_links = []
 ADMIN = {}
+UI_SETTINGS = {"app_title": "Büro Muster", "app_logo": "/logo/muster.svg", "theme": {"color": "#1e6fd9"},
+               "saved_views": {"dashboard_views_sort_order": [], "sidebar_views_sort_order": []}}
 workflows = [{"id": 1, "name": "Rechnungen taggen", "order": 0, "enabled": True,
               "triggers": [{"id": 1, "type": 2, "sources": [1, 2, 3, 4], "filter_filename": "*rechnung*",
                             "matching_algorithm": 0, "match": "", "is_insensitive": True, "filter_has_tags": []}],
@@ -145,6 +151,13 @@ def public(d):
     return {k: v for k, v in d.items() if k != "file"}
 
 
+LOGO_SVG = """<svg xmlns="http://www.w3.org/2000/svg" width="240" height="64" viewBox="0 0 240 64">
+<rect x="2" y="6" width="52" height="52" rx="12" fill="#1e6fd9"/>
+<path d="M16 42 L28 20 L40 42 Z" fill="#fff"/>
+<text x="66" y="42" font-family="Helvetica, Arial" font-size="28" font-weight="700" fill="#1e6fd9">Muster</text>
+</svg>"""
+
+
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
@@ -180,7 +193,27 @@ class H(BaseHTTPRequestHandler):
             return
         if p == "/api/ui_settings/":
             return self._send(200, {"user": {"id": 1, "username": "michael", "is_superuser": True},
-                                    "settings": {"ai_enabled": AI_ENABLED}, "permissions": []})
+                                    "settings": {**UI_SETTINGS, "ai_enabled": AI_ENABLED}, "permissions": []})
+        if p == "/api/status/":
+            return self._send(200, {
+                "pngx_version": "2.20.0", "server_os": "Linux-6.8-x86_64", "install_type": "docker",
+                "storage": {"total": 500 * 1024**3, "available": 312 * 1024**3},
+                "database": {"type": "postgresql", "url": "paperless", "status": "OK", "error": None,
+                             "migration_status": {"latest_migration": "documents.1070", "unapplied_migrations": []}},
+                "tasks": {"redis_url": "redis://broker:6379", "redis_status": "OK", "redis_error": None,
+                          "celery_status": "OK", "index_status": "OK", "index_last_modified": "2026-12-14T03:00:00Z",
+                          "index_error": None, "classifier_status": "WARNING",
+                          "classifier_last_trained": None, "classifier_error": "Classifier file does not exist (yet).",
+                          "sanity_check_status": "OK", "sanity_check_last_run": "2026-12-13T23:30:00Z",
+                          "sanity_check_error": None}})
+        if p.startswith("/logo/"):
+            body = LOGO_SVG.encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "image/svg+xml")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
         if p == "/api/tags/":
             return self._send(200, page(with_counts(tags, "tags")))
         if p == "/api/correspondents/":
@@ -327,6 +360,11 @@ class H(BaseHTTPRequestHandler):
         u = urlparse(self.path)
         p = u.path
         LOG.append("POST " + self.path)
+        if p == "/api/ui_settings/":
+            b = self._json().get("settings", {})
+            UI_SETTINGS.clear(); UI_SETTINGS.update(b)
+            LOG.append("  ui_settings " + json.dumps(b.get("saved_views")))
+            return self._send(200, {"success": True})
         if p == "/api/token/":
             b = self._json()
             if b.get("username") == "michael" and b.get("password") == "geheim":
@@ -343,6 +381,9 @@ class H(BaseHTTPRequestHandler):
             b = self._json(); next_id[0] += 1; b["id"] = next_id[0]; b.pop("password", None)
             LOG.append("  create " + json.dumps(b)); ADMIN[m.group(1)].append(b)
             return self._send(201, b)
+        if p == "/api/tasks/run/":
+            LOG.append("  run " + json.dumps(self._json()))
+            return self._send(200, {"task_id": "run-1"})
         if p == "/api/tasks/acknowledge/":
             b = self._json()
             for t in task_list:

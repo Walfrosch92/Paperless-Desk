@@ -20,8 +20,8 @@ class PaperlessDeskApp extends ConsumerWidget {
     return MaterialApp(
       title: AppInfo.name,
       debugShowCheckedModeBanner: false,
-      theme: buildTheme(Brightness.light),
-      darkTheme: buildTheme(Brightness.dark),
+      theme: buildTheme(Brightness.light, seed: ref.watch(accentColorProvider)),
+      darkTheme: buildTheme(Brightness.dark, seed: ref.watch(accentColorProvider)),
       themeMode: switch (settings.theme) {
         'light' => ThemeMode.light,
         'dark' => ThemeMode.dark,

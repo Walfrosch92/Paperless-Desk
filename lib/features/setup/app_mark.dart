@@ -4,32 +4,51 @@ import 'package:material_ui/material_ui.dart';
 /// Bildmarke „Paperless Desk“ – Abwandlung des Paperless-Uploader-Logos:
 /// das weiße Blattpaar auf dunkelgrünem Grund, hier auf dem Bildschirm
 /// eines Desktop-Monitors.
+///
+/// Im dunklen Erscheinungsbild: sehr dunkles Grün, Monitor und Blätter in Grau.
 class AppMark extends StatelessWidget {
   final double size;
-  const AppMark({super.key, this.size = 40});
+
+  /// null = folgt dem Erscheinungsbild der App.
+  final Brightness? brightness;
+  /// false = quadratisch ohne Ecken (Ebene für das macOS-Symbol).
+  final bool rounded;
+  const AppMark({super.key, this.size = 40, this.brightness, this.rounded = true});
 
   @override
-  Widget build(BuildContext context) =>
-      CustomPaint(size: Size.square(size), painter: _MarkPainter());
+  Widget build(BuildContext context) => CustomPaint(
+        size: Size.square(size),
+        painter: _MarkPainter(
+            (brightness ?? Theme.of(context).brightness) == Brightness.dark, rounded),
+      );
 }
 
 /// Grün des Paperless Uploaders.
 const _green = Color(0xFF1B5121);
 const _desk = Color(0xFFB9DDBE);
+const _deskDark = Color(0xFF7F8C84);
+/// Blätter im dunklen Erscheinungsbild: Grau statt Weiß.
+const _leafDark = Color(0xFFB4BEB8);
 
 class _MarkPainter extends CustomPainter {
+  final bool dark;
+  final bool rounded;
+  _MarkPainter(this.dark, this.rounded);
+
   @override
   void paint(Canvas canvas, Size size) {
     final s = size.width;
     final rect = Offset.zero & size;
-    final bg = RRect.fromRectAndRadius(rect, Radius.circular(s * 0.11));
+    final bg = RRect.fromRectAndRadius(rect, Radius.circular(rounded ? s * 0.11 : 0));
     canvas.drawRRect(
       bg,
       Paint()
-        ..shader = const LinearGradient(
+        ..shader = LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFF256B2D), _green, Color(0xFF143D18)],
+          colors: dark
+              ? const [Color(0xFF123A1A), Color(0xFF0C2912), Color(0xFF071A0B)]
+              : const [Color(0xFF256B2D), _green, Color(0xFF143D18)],
           stops: [0, 0.55, 1],
         ).createShader(rect),
     );
@@ -39,11 +58,12 @@ class _MarkPainter extends CustomPainter {
     // Monitor: heller Rahmen, dunkler Bildschirm, Fuß.
     final frame = RRect.fromRectAndRadius(
         Rect.fromLTRB(s * 0.13, s * 0.17, s * 0.87, s * 0.69), Radius.circular(s * 0.05));
-    canvas.drawRRect(frame, Paint()..color = _desk);
+    final deskColor = dark ? _deskDark : _desk;
+    canvas.drawRRect(frame, Paint()..color = deskColor);
     final screen = RRect.fromRectAndRadius(
         Rect.fromLTRB(s * 0.17, s * 0.21, s * 0.83, s * 0.65), Radius.circular(s * 0.025));
-    canvas.drawRRect(screen, Paint()..color = const Color(0xFF143D18));
-    final stand = Paint()..color = _desk;
+    canvas.drawRRect(screen, Paint()..color = dark ? const Color(0xFF051208) : const Color(0xFF143D18));
+    final stand = Paint()..color = deskColor;
     canvas.drawPath(
         Path()
           ..moveTo(s * 0.44, s * 0.69)
@@ -62,7 +82,7 @@ class _MarkPainter extends CustomPainter {
     canvas.translate(s * 0.50, s * 0.43);
     canvas.scale(0.66);
     canvas.translate(-s * 0.52, -s * 0.455);
-    final white = Paint()..color = Colors.white;
+    final white = Paint()..color = dark ? _leafDark : Colors.white;
     // Fußpunkt des Stiels auf der Platte.
     final foot = Offset(s * 0.37, s * 0.76);
 
@@ -92,7 +112,7 @@ class _MarkPainter extends CustomPainter {
         ..moveTo(s * 0.36, s * 0.615)
         ..quadraticBezierTo(s * 0.34, s * 0.53, s * 0.30, s * 0.47),
       Paint()
-        ..color = _green
+        ..color = dark ? const Color(0xFF0C2912) : _green
         ..style = PaintingStyle.stroke
         ..strokeWidth = s * 0.012
         ..strokeCap = StrokeCap.round,
@@ -100,7 +120,7 @@ class _MarkPainter extends CustomPainter {
 
     // Stiel: vom Fuß zu beiden Blättern.
     final stem = Paint()
-      ..color = Colors.white
+      ..color = dark ? _leafDark : Colors.white
       ..style = PaintingStyle.stroke
       ..strokeWidth = s * 0.028
       ..strokeCap = StrokeCap.round;
@@ -112,5 +132,5 @@ class _MarkPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _MarkPainter old) => old.dark != dark;
 }

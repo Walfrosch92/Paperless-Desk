@@ -61,6 +61,15 @@ class ConfigStore {
   Future<void> setLanguage(String v) => _prefs.setString(_kLanguage, v);
 
   /// 'system', 'light' oder 'dark'
+  /// Eigenes Logo der Paperless-Weboberfläche anzeigen.
+  bool get showServerLogo => _prefs.getBool('show_server_logo') ?? true;
+  Future<void> setShowServerLogo(bool v) => _prefs.setBool('show_server_logo', v);
+
+  /// Designfarbe: null = Standard, 'server' = wie Weboberfläche, sonst '#rrggbb'.
+  String? get accent => _prefs.getString('accent_color');
+  Future<void> setAccent(String? v) =>
+      v == null ? _prefs.remove('accent_color') : _prefs.setString('accent_color', v);
+
   String get theme => _prefs.getString(_kTheme) ?? 'system';
   Future<void> setTheme(String v) => _prefs.setString(_kTheme, v);
 
@@ -81,8 +90,13 @@ class ConfigStore {
   String? get shortcuts => _prefs.getString('shortcuts');
   Future<void> setShortcuts(String v) => _prefs.setString('shortcuts', v);
 
-  bool get gridView => _prefs.getBool(_kGrid) ?? false;
-  Future<void> setGridView(bool v) => _prefs.setBool(_kGrid, v);
+  bool get slimSidebar => _prefs.getBool('slim_sidebar') ?? false;
+  Future<void> setSlimSidebar(bool v) => _prefs.setBool('slim_sidebar', v);
+
+  /// Darstellung der Dokumentliste: list | grid | table.
+  String get listStyle =>
+      _prefs.getString('list_style') ?? ((_prefs.getBool(_kGrid) ?? false) ? 'grid' : 'list');
+  Future<void> setListStyle(String v) => _prefs.setString('list_style', v);
 
   /// Einstellungen der alten App „Paperless Uploader“ (falls vorhanden):
   /// Server, API-Key und Sprache.

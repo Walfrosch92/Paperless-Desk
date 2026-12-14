@@ -3,6 +3,7 @@
 # aus den gerenderten PNGs (nur macOS: braucht sips).
 set -e
 cd "$(dirname "$0")/../.."
+mkdir -p macos/Runner/AppIcon.icon/Assets
 flutter test tool/icon/render_icon_test.dart
 SET=macos/Runner/Assets.xcassets/AppIcon.appiconset
 for s in 16 32 64 128 256 512 1024; do

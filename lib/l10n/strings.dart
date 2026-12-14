@@ -11,14 +11,14 @@ class S {
   // Allgemein
   String get cancel => _('Abbrechen', 'Cancel');
   String get close => _('Schließen', 'Close');
-  String get apply => _('Übernehmen', 'Apply');
-  String get save => _('Sichern', 'Save');
+  String get apply => _('Anwenden', 'Apply');
+  String get save => _('Speichern', 'Save');
   String get saved => _('Gespeichert', 'Saved');
   String get discard => _('Verwerfen', 'Discard');
   String get delete => _('Löschen', 'Delete');
   String get retry => _('Erneut versuchen', 'Try again');
   String get reload => _('Neu laden', 'Reload');
-  String get none => _('Keine Angabe', 'None');
+  String get none => _('Keine', 'None');
   String get more => _('Mehr', 'More');
   String get back => _('Zurück', 'Back');
   String get show => _('Anzeigen', 'Show');
@@ -37,14 +37,14 @@ class S {
   String get serverAddress => _('Server-Adresse', 'Server address');
   String get enterServer => _('Bitte die Server-Adresse eingeben.', 'Please enter the server address.');
   String get apiToken => _('API-Token', 'API token');
-  String get userPassword => _('Passwort', 'Password');
+  String get userPassword => _('Kennwort', 'Password');
   String get username => _('Benutzername', 'Username');
-  String get password => _('Passwort', 'Password');
+  String get password => _('Kennwort', 'Password');
   String get tokenHint => _(
       'Zu finden in Paperless unter Profil (oben rechts) → API-Token.',
       'Found in Paperless under Profile (top right) → API token.');
   String get passwordHint => _(
-      'Das Passwort wird nicht gespeichert – nur der damit erzeugte API-Token.',
+      'Das Kennwort wird nicht gespeichert – nur der damit erzeugte API-Token.',
       'The password is not stored – only the API token created with it.');
   String get connect => _('Verbinden', 'Connect');
   String legacyFound(String host) => _(
@@ -92,10 +92,12 @@ class S {
   String get searchFulltext => _('Volltextsuche', 'Full-text search');
   String get listView => _('Listenansicht', 'List view');
   String get gridView => _('Rasteransicht', 'Grid view');
-  String get sort => _('Sortierung', 'Sort');
-  String get sortCreated => _('Ausgestellt', 'Created');
-  String get sortAdded => _('Hinzugefügt', 'Added');
-  String get sortModified => _('Geändert', 'Modified');
+  String get tableView => _('Tabelle', 'Table');
+  String get displayStyle => _('Darstellung', 'Display');
+  String get sort => _('Sortieren', 'Sort');
+  String get sortCreated => _('Erstellt', 'Created');
+  String get sortAdded => _('Hinzugefügt am', 'Added');
+  String get sortModified => _('Geändert am', 'Modified');
   String get sortTitle => _('Titel', 'Title');
   String get ascending => _('Aufsteigend', 'Ascending');
   String get descending => _('Absteigend', 'Descending');
@@ -122,7 +124,7 @@ class S {
   String get download => _('Herunterladen', 'Download');
   String get downloadArchived => _('PDF (archiviert) speichern …', 'Save PDF (archived) …');
   String get downloadOriginal => _('Original speichern …', 'Save original …');
-  String get saveAs => _('Speichern unter', 'Save as');
+  String get saveAs => _('Speichern als …', 'Save as');
   String get inspector => _('Informationen ein/aus', 'Toggle info panel');
   String get previewFailed => _('Vorschau nicht möglich', 'Preview not available');
   String get details => _('Details', 'Details');
@@ -134,13 +136,13 @@ class S {
   String get correspondent => _('Korrespondent', 'Correspondent');
   String get documentType => _('Dokumenttyp', 'Document type');
   String get storagePath => _('Speicherpfad', 'Storage path');
-  String get asn => _('Archivnummer (ASN)', 'Archive serial number');
+  String get asn => _('Archiv-Seriennummer', 'Archive serial number');
   String get addTag => _('Tag', 'Tag');
   String get suggestions => _('Vorschläge – zum Übernehmen klicken', 'Suggestions – click to apply');
-  String get customFields => _('Eigene Felder', 'Custom fields');
+  String get customFields => _('Zusatzfelder', 'Custom fields');
   String get addField => _('Feld hinzufügen', 'Add field');
-  String get added => _('Hinzugefügt', 'Added');
-  String get modified => _('Geändert', 'Modified');
+  String get added => _('Hinzugefügt am', 'Added');
+  String get modified => _('Geändert am', 'Modified');
   String get originalFile => _('Originaldatei', 'Original file');
   String get pages => _('Seiten', 'Pages');
   String get fileType => _('Dateityp', 'File type');
@@ -161,9 +163,9 @@ class S {
   String get markDone => _('Posteingang: erledigt', 'Inbox: mark done');
   String get addTags => _('Tags hinzufügen …', 'Add tags …');
   String get removeTags => _('Tags entfernen …', 'Remove tags …');
-  String get setCorrespondent => _('Korrespondent setzen …', 'Set correspondent …');
-  String get setDocumentType => _('Dokumenttyp setzen …', 'Set document type …');
-  String get setStoragePath => _('Speicherpfad setzen …', 'Set storage path …');
+  String get setCorrespondent => _('Korrespondent festlegen …', 'Set correspondent …');
+  String get setDocumentType => _('Dokumenttyp festlegen …', 'Set document type …');
+  String get setStoragePath => _('Speicherpfad festlegen …', 'Set storage path …');
   String bulkDone(int n) => _('$n Dokumente geändert', '$n documents updated');
 
   // Upload
@@ -182,7 +184,7 @@ class S {
   String get uploads => _('Uploads', 'Uploads');
   String get noUploads => _('Keine Uploads', 'No uploads');
   String get waiting => _('Wartet', 'Waiting');
-  String get uploading => _('Lädt hoch', 'Uploading');
+  String get uploading => _('Hochladen …', 'Uploading');
   String get processing => _('Wird von Paperless verarbeitet …', 'Being processed by Paperless …');
   String get finished => _('Fertig', 'Done');
   String get failed => _('Fehlgeschlagen', 'Failed');
@@ -200,7 +202,7 @@ class S {
   // Einstellungen
   String get connection => _('Verbindung', 'Connection');
   String get signedInAs => _('Angemeldet als', 'Signed in as');
-  String get appearance => _('Darstellung', 'Appearance');
+  String get appearance => _('Erscheinungsbild', 'Appearance');
   String get language => _('Sprache', 'Language');
   String get theme => _('Erscheinungsbild', 'Theme');
   String get themeSystem => _('System', 'System');
@@ -212,13 +214,13 @@ class S {
   String get checkForUpdates => _('Nach Updates suchen', 'Check for updates');
   String upToDate(String v) => _('$v ist die neueste Version.', '$v is the latest version.');
   String get updateCheckFailed => _('Update-Prüfung fehlgeschlagen.', 'Update check failed.');
-  String get shortcuts => _('Tastaturkürzel', 'Keyboard shortcuts');
+  String get shortcuts => _('Tastenkürzel', 'Keyboard shortcuts');
   String get scPalette => _('Befehlspalette', 'Command palette');
   String get scSearch => _('Suchen', 'Search');
   String get scNavigate => _('Nächstes / vorheriges Dokument', 'Next / previous document');
   String get scDone => _('Posteingang: erledigt', 'Inbox: done');
-  String get scSelectAll => _('Alle auswählen', 'Select all');
-  String get scSave => _('Änderungen sichern', 'Save changes');
+  String get scSelectAll => _('Alles auswählen', 'Select all');
+  String get scSave => _('Änderungen speichern', 'Save changes');
   String get scNext => _('Nächstes Dokument', 'Next document');
   String get scPrevious => _('Vorheriges Dokument', 'Previous document');
   String get scNone => _('–', '–');
@@ -266,12 +268,12 @@ class S {
   String get chatDocExample2 => _('Welche Beträge und Fristen stehen darin?', 'Which amounts and deadlines does it mention?');
   String get chatDocExample3 => _('Muss ich hier etwas tun?', 'Do I need to take any action?');
   String get chatHintArchive => _('Frage an dein Archiv …', 'Ask your archive …');
-  String get chatHintDocument => _('Frage zu diesem Dokument …', 'Ask about this document …');
+  String get chatHintDocument => _('Fragen zu diesem Dokument stellen …', 'Ask about this document …');
   String get chatDisclaimer => _('KI-Antworten können falsch sein – Quellen prüfen.',
       'AI answers can be wrong – check the sources.');
   String get chatTab => _('KI', 'AI');
   String get send => _('Senden (Enter)', 'Send (Enter)');
-  String get stop => _('Anhalten', 'Stop');
+  String get stop => _('Stopp', 'Stop');
   String get newChat => _('Neuer Chat', 'New chat');
   String get sources => _('Quellen', 'Sources');
   String get openDocument => _('Dokument öffnen', 'Open document');
@@ -305,14 +307,14 @@ class S {
   String get filterPathNot => _('Speicherpfad ist nicht …', 'Storage path is not …');
   String get filterDates => _('Zeitraum …', 'Date range …');
   String get filterInInbox => _('Im Posteingang', 'In inbox');
-  String get filterOwnerMe => _('Besitzer: ich', 'Owner: me');
-  String get filterNoOwner => _('Ohne Besitzer', 'No owner');
+  String get filterOwnerMe => _('Eigentümer: ich', 'Owner: me');
+  String get filterNoOwner => _('Ohne Eigentümer', 'No owner');
   String get filterNoAsn => _('Ohne ASN', 'Without ASN');
   String get filterHasAsn => _('Mit ASN', 'With ASN');
-  String get filterCustomField => _('Benutzerdefiniertes Feld …', 'Custom field …');
+  String get filterCustomField => _('Zusatzfeld …', 'Custom field …');
   String get cfExists => _('ist gesetzt', 'is set');
   String get cfContains => _('enthält', 'contains');
-  String get cfEquals => _('ist gleich', 'equals');
+  String get cfEquals => _('entspricht', 'equals');
   String get value => _('Wert', 'Value');
   String get field => _('Feld', 'Field');
   String similarTo(String t) => _('Ähnlich wie „$t“', 'Similar to “$t”');
@@ -327,12 +329,12 @@ class S {
   String fromDate(String d) => _('ab $d', 'from $d');
   String toDate(String d) => _('bis $d', 'until $d');
   String get resetFilter => _('Zurücksetzen', 'Reset');
-  String get saveAsView => _('Als Ansicht sichern …', 'Save as view …');
+  String get saveAsView => _('Als Ansicht speichern …', 'Save as view …');
   String get updateView => _('Ansicht aktualisieren', 'Update view');
   String get viewUpdated => _('Ansicht aktualisiert', 'View updated');
   String get viewSaved => _('Ansicht gesichert', 'View saved');
   String get viewName => _('Name der Ansicht', 'View name');
-  String get showInSidebar => _('In der Seitenleiste zeigen', 'Show in sidebar');
+  String get showInSidebar => _('In Seitenleiste zeigen', 'Show in sidebar');
 
   // Verwaltung
   String get manage => _('Verwaltung', 'Manage');
@@ -350,7 +352,7 @@ class S {
   String get matchPattern => _('Suchbegriff', 'Match');
   String get caseInsensitive => _('Groß-/Kleinschreibung ignorieren', 'Ignore case');
   String get matchNone => _('Keine', 'None');
-  String get matchAny => _('Eines der Wörter', 'Any word');
+  String get matchAny => _('Irgendein Wort', 'Any word');
   String get matchAll => _('Alle Wörter', 'All words');
   String get matchLiteral => _('Exakter Text', 'Exact text');
   String get matchRegex => _('Regulärer Ausdruck', 'Regular expression');
@@ -373,7 +375,7 @@ class S {
   String get newStoragePath => _('Neuer Speicherpfad', 'New storage path');
   String get rename => _('Umbenennen …', 'Rename …');
   String get viewsHint => _(
-      'Neue Ansichten legst du in der Dokumentliste an: „Filter“ wählen, dann „Als Ansicht sichern“.',
+      'Neue Ansichten legst du in der Dokumentliste an: „Filter“ wählen, dann „Als Ansicht speichern“.',
       'Create new views in the document list: choose “Filter”, then “Save as view”.');
   String get nameRequired => _('Bitte einen Namen eingeben.', 'Please enter a name.');
 
@@ -402,13 +404,13 @@ class S {
   String get rotateLeft => _('Nach links drehen', 'Rotate left');
   String get rotateRight => _('Nach rechts drehen', 'Rotate right');
   String get editPages => _('Seiten bearbeiten …', 'Edit pages …');
-  String get removePassword => _('Passwort entfernen …', 'Remove password …');
-  String get reprocess => _('Neu verarbeiten', 'Reprocess');
+  String get removePassword => _('Kennwort entfernen …', 'Remove password …');
+  String get reprocess => _('Erneut verarbeiten', 'Reprocess');
   String get reprocessMessage => _(
       'Paperless liest das Original erneut ein (Texterkennung). Von Hand geänderter Inhalt wird dabei ersetzt.',
       'Paperless reads the original again (OCR). Manually edited content will be replaced.');
-  String get merge => _('Zusammenfügen …', 'Merge …');
-  String get mergeTitle => _('Dokumente zusammenfügen', 'Merge documents');
+  String get merge => _('Zusammenführen …', 'Merge …');
+  String get mergeTitle => _('Dokumente zusammenführen', 'Merge documents');
   String get mergeHint => _('Die Seiten werden in dieser Reihenfolge zu einem neuen Dokument zusammengefügt.',
       'The pages are merged into a new document in this order.');
   String get metadataFrom => _('Metadaten übernehmen von', 'Take metadata from');
@@ -418,7 +420,7 @@ class S {
   String get zipArchived => _('Archivierte PDFs', 'Archived PDFs');
   String get zipOriginals => _('Originale', 'Originals');
   String get zipBoth => _('Beides', 'Both');
-  String get processingStarted => _('Wird verarbeitet …', 'Processing …');
+  String get processingStarted => _('In Bearbeitung …', 'Processing …');
   String get processingDone => _('Fertig verarbeitet', 'Processing finished');
   String get processingFailed => _('Verarbeitung fehlgeschlagen', 'Processing failed');
   String get pageEditorHint => _(
@@ -437,7 +439,7 @@ class S {
       '${docs == 1 ? 'Ein Dokument' : '$docs Dokumente'} mit zusammen $pages ${pages == 1 ? 'Seite' : 'Seiten'}',
       '${docs == 1 ? 'One document' : '$docs documents'} with $pages ${pages == 1 ? 'page' : 'pages'} in total');
   String get noPagesLeft => _('Mindestens eine Seite muss bleiben.', 'At least one page must remain.');
-  String get passwordPdfHint => _('Passwort der PDF-Datei', 'Password of the PDF file');
+  String get passwordPdfHint => _('Kennwort der PDF-Datei', 'Password of the PDF file');
 
   // Info, Versionen, Verlauf
   String get info => _('Info', 'Info');
@@ -467,15 +469,15 @@ class S {
       'The audit log is disabled on the server (PAPERLESS_AUDIT_LOG_ENABLED).');
   String get historyForbidden =>
       _('Keine Berechtigung, den Verlauf zu sehen.', 'No permission to view the history.');
-  String get actionCreate => _('Angelegt', 'Created');
+  String get actionCreate => _('Erstellt', 'Created');
   String get actionUpdate => _('Geändert', 'Changed');
   String get actionDelete => _('Gelöscht', 'Deleted');
   String get noHistory => _('Noch keine Einträge', 'No entries yet');
   String get system => _('System', 'System');
-  String get owner => _('Besitzer', 'Owner');
+  String get owner => _('Eigentümer', 'Owner');
 
   // Übersicht
-  String get dashboard => _('Übersicht', 'Dashboard');
+  String get dashboard => _('Startseite', 'Dashboard');
   String get statDocuments => _('Dokumente', 'Documents');
   String get statInbox => _('Im Posteingang', 'In inbox');
   String get statCharacters => _('Zeichen erkannt', 'Characters');
@@ -485,22 +487,22 @@ class S {
   String get statPaths => _('Speicherpfade', 'Storage paths');
   String get statNextAsn => _('Nächste ASN', 'Next ASN');
   String get fileTypes => _('Dateitypen', 'File types');
-  String get otherTypes => _('Andere', 'Other');
+  String get otherTypes => _('Sonstige', 'Other');
   String get recentlyAdded => _('Zuletzt hinzugefügt', 'Recently added');
-  String get showAll => _('Alle zeigen', 'Show all');
+  String get showAll => _('Alle anzeigen', 'Show all');
   String get dashboardViewsHint => _(
-      'Gespeicherte Ansichten erscheinen hier, wenn „Auf der Übersicht zeigen“ aktiv ist (Verwaltung → Ansichten).',
+      'Gespeicherte Ansichten erscheinen hier, wenn „Auf Startseite zeigen“ aktiv ist (Verwaltung → Ansichten).',
       'Saved views appear here when “Show on dashboard” is on (Manage → Views).');
-  String get showOnDashboard => _('Auf der Übersicht zeigen', 'Show on dashboard');
+  String get showOnDashboard => _('Auf Startseite zeigen', 'Show on dashboard');
   String get noDocumentsHere => _('Keine Dokumente', 'No documents');
 
   // Freigabelinks
-  String get shareLinks => _('Freigabelinks …', 'Share links …');
-  String get shareLinksTitle => _('Freigabelinks', 'Share links');
+  String get shareLinks => _('Linkfreigaben …', 'Share links …');
+  String get shareLinksTitle => _('Linkfreigaben', 'Share links');
   String get shareLinksSub => _(
       'Jeder mit dem Link kann das Dokument ohne Anmeldung herunterladen.',
       'Anyone with the link can download the document without signing in.');
-  String get noShareLinks => _('Noch keine Freigabelinks', 'No share links yet');
+  String get noShareLinks => _('Noch keine Linkfreigaben', 'No share links yet');
   String get createLink => _('Link erstellen', 'Create link');
   String get expiresIn => _('Gültig', 'Valid');
   String get never => _('unbegrenzt', 'forever');
@@ -529,11 +531,11 @@ class S {
 
   // Berechtigungen
   String get permissions => _('Berechtigungen …', 'Permissions …');
-  String get permissionsTitle => _('Besitzer und Berechtigungen', 'Owner and permissions');
+  String get permissionsTitle => _('Eigentümer und Berechtigungen', 'Owner and permissions');
   String permissionsFor(int n) =>
       _(n == 1 ? 'für 1 Dokument' : 'für $n Dokumente', n == 1 ? 'for 1 document' : 'for $n documents');
-  String get noOwner => _('Kein Besitzer (für alle sichtbar)', 'No owner (visible to everyone)');
-  String get canView => _('Ansehen', 'View');
+  String get noOwner => _('Kein Eigentümer (für alle sichtbar)', 'No owner (visible to everyone)');
+  String get canView => _('Anzeigen', 'View');
   String get canEdit => _('Bearbeiten', 'Edit');
   String get users => _('Benutzer', 'Users');
   String get groups => _('Gruppen', 'Groups');
@@ -545,7 +547,7 @@ class S {
       'Benutzer und Gruppen können nicht gelesen werden – dafür fehlt die Berechtigung.',
       'Users and groups cannot be read – permission missing.');
   String get add => _('Hinzufügen', 'Add');
-  String get readOnlyDoc => _('Nur der Besitzer kann die Rechte ändern.', 'Only the owner can change permissions.');
+  String get readOnlyDoc => _('Nur der Eigentümer kann die Rechte ändern.', 'Only the owner can change permissions.');
 
   // Aufgaben und Protokolle
   String get tasks => _('Aufgaben', 'Tasks');
@@ -566,6 +568,24 @@ class S {
   String get onlyErrors => _('Nur Warnungen und Fehler', 'Only warnings and errors');
   String get copyText => _('Kopieren', 'Copy');
   String get autoRefresh => _('Automatisch aktualisieren', 'Auto refresh');
+
+  // Designfarbe
+  String get themeColor => _('Designfarbe', 'Theme color');
+  String get themeColorDefault => _('Standard', 'Default');
+  String get themeColorServer => _('Wie Weboberfläche', 'Same as web UI');
+  String get themeColorServerNone => _(
+      'In der Paperless-Weboberfläche ist keine Designfarbe eingestellt – es gilt die Standardfarbe.',
+      'No theme color is set in the Paperless web UI – the default color is used.');
+  String get themeColorCustom => _('Eigene Farbe', 'Custom color');
+  String get hexColor => _('Farbcode (#rrggbb)', 'Color code (#rrggbb)');
+  String get showServerLogo => _('Logo der Weboberfläche anzeigen', 'Show web UI logo');
+  String get showServerLogoHint => _('Das eigene Logo aus der Paperless-Konfiguration erscheint in der Seitenleiste und auf der Startseite.',
+      'The custom logo from the Paperless configuration appears in the sidebar and on the dashboard.');
+  String get noServerLogo => _('In Paperless ist kein eigenes Logo eingestellt (Konfiguration → Anwendungslogo).',
+      'No custom logo is set in Paperless (Configuration → Application logo).');
+  String get reorderViews => _('Ansichten anordnen', 'Reorder views');
+  String get collapseSidebar => _('Seitenleiste verkleinern', 'Collapse sidebar');
+  String get expandSidebar => _('Seitenleiste erweitern', 'Expand sidebar');
 }
 
 extension SContext on BuildContext {

@@ -444,8 +444,10 @@ final notesProvider = FutureProvider.family<List<Note>, int>(
 class LayoutPrefs {
   final double listWidth;
   final bool inspector;
-  final bool grid;
-  const LayoutPrefs(this.listWidth, this.inspector, this.grid);
+  final String style; // list | grid | table
+  const LayoutPrefs(this.listWidth, this.inspector, this.style);
+  bool get grid => style == 'grid';
+  bool get table => style == 'table';
 }
 
 class LayoutNotifier extends Notifier<LayoutPrefs> {
@@ -454,22 +456,22 @@ class LayoutNotifier extends Notifier<LayoutPrefs> {
 
   @override
   LayoutPrefs build() =>
-      LayoutPrefs(_c.listWidth, _c.inspectorVisible, _c.gridView);
+      LayoutPrefs(_c.listWidth, _c.inspectorVisible, _c.listStyle);
 
   void setListWidth(double w) {
-    state = LayoutPrefs(w, state.inspector, state.grid);
+    state = LayoutPrefs(w, state.inspector, state.style);
     _save?.cancel();
     _save = Timer(const Duration(milliseconds: 400), () => _c.setListWidth(w));
   }
 
   void toggleInspector() {
-    state = LayoutPrefs(state.listWidth, !state.inspector, state.grid);
+    state = LayoutPrefs(state.listWidth, !state.inspector, state.style);
     _c.setInspectorVisible(state.inspector);
   }
 
-  void setGrid(bool v) {
+  void setStyle(String v) {
     state = LayoutPrefs(state.listWidth, state.inspector, v);
-    _c.setGridView(v);
+    _c.setListStyle(v);
   }
 }
 
@@ -515,3 +517,17 @@ final previewVersionProvider =
     NotifierProvider.family<PreviewVersionNotifier, int?, int>(
       PreviewVersionNotifier.new,
     );
+
+
+/// Schmale Seitenleiste (nur Symbole) – wie „slim sidebar“ der Weboberfläche.
+class SlimSidebarNotifier extends Notifier<bool> {
+  @override
+  bool build() => ref.read(configProvider).slimSidebar;
+
+  void toggle() {
+    state = !state;
+    ref.read(configProvider).setSlimSidebar(state);
+  }
+}
+
+final slimSidebarProvider = NotifierProvider<SlimSidebarNotifier, bool>(SlimSidebarNotifier.new);

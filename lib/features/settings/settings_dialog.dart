@@ -10,6 +10,7 @@ import '../../l10n/strings.dart';
 import '../../shared/widgets.dart';
 import '../setup/app_mark.dart';
 import '../shell/update_banner.dart';
+import 'accent_picker.dart';
 import 'shortcut_settings.dart';
 
 Future<void> showSettings(BuildContext context) =>
@@ -217,6 +218,8 @@ class _SettingsDialogState extends ConsumerState<_SettingsDialog> {
                             .setTheme(v.first),
                       ),
                     ),
+                    const AccentPicker(),
+                    const ServerLogoSwitch(),
                   ]),
                   section(s.updates, [
                     row(

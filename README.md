@@ -73,7 +73,8 @@ Die App sucht selbst nach Updates und installiert sie auf Wunsch. / The app chec
 
 - 🔀 **Workflows**: Auslöser (Verarbeitung, hinzugefügt, geändert, zeitgesteuert) und Aktionen (zuweisen, entfernen)
 - 📧 **Mail**: Mail-Konten mit Verbindungstest und „Jetzt abrufen“, Mail-Regeln
-- 👥 **Benutzer & Gruppen** anlegen, bearbeiten, löschen
+- 👥 **Benutzer & Gruppen** anlegen, bearbeiten, löschen – mit globalen Berechtigungen
+- 🩺 **Systemstatus**: Speicher, Datenbank, Suchindex, Klassifikator, Integritätsprüfung
 
 ### 🪟 Windows
 
@@ -91,7 +92,9 @@ Da die App nicht von Apple notarisiert ist, blockiert macOS den ersten Start. Da
 
 ### 🌐 Gemeinsamkeiten
 
-- 🌐 Deutsch & Englisch, 🌗 hell & dunkel
+- 🌐 Deutsch & Englisch, 🌗 hell & dunkel – Begriffe wie in der Paperless-Weboberfläche
+- 🎨 Designfarbe wie in der Weboberfläche oder frei wählbar; das eigene Logo des Servers erscheint in Seitenleiste und Startseite
+- 🗂 Liste, Raster oder Tabelle; schmale Seitenleiste; Ansichten auf Startseite und Seitenleiste sortierbar
 - 🔒 Anmeldung per API-Token oder Benutzer & Passwort; Einstellungen des PaperlessUploader werden übernommen
 - ⌨️ Tastenkürzel für alle wichtigen Befehle – frei anpassbar unter *Einstellungen → Tastaturkürzel*
 
@@ -135,7 +138,8 @@ Da die App nicht von Apple notarisiert ist, blockiert macOS den ersten Start. Da
 
 - 🔀 **Workflows**: triggers (consumption, added, updated, scheduled) and actions (assignment, removal)
 - 📧 **Mail**: mail accounts with connection test and "Process now", mail rules
-- 👥 **Users & groups**: create, edit, delete
+- 👥 **Users & groups**: create, edit, delete – with global permissions
+- 🩺 **System status**: storage, database, search index, classifier, sanity checker
 
 ### 🪟 Windows
 
@@ -153,6 +157,8 @@ The app is not notarized by Apple, so macOS blocks the first launch. Click **"Op
 
 ### 🌐 Shared Features
 
-- 🌐 English & German, 🌗 light & dark
+- 🌐 English & German, 🌗 light & dark – same terms as the Paperless web UI
+- 🎨 Theme color from the web UI or your own; the server's custom logo is shown in the sidebar and on the dashboard
+- 🗂 List, grid or table; slim sidebar; sortable views on dashboard and sidebar
 - 🔒 Sign in with API token or username & password; PaperlessUploader settings are picked up
 - ⌨️ Keyboard shortcuts for all main commands – fully customizable under *Settings → Keyboard shortcuts*

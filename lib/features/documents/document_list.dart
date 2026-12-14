@@ -4,6 +4,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'document_table.dart';
+
 import '../../core/api/document_query.dart';
 import '../../core/api/models.dart';
 import '../../core/state/documents.dart';
@@ -99,10 +101,29 @@ class _DocumentListPaneState extends ConsumerState<DocumentListPane> {
               ]),
             ),
             _SortMenu(query: query),
-            ToolButton(
-              icon: layout.grid ? Icons.view_list_outlined : Icons.grid_view_outlined,
-              tooltip: layout.grid ? s.listView : s.gridView,
-              onPressed: () => ref.read(layoutProvider.notifier).setGrid(!layout.grid),
+            MenuAnchor(
+              builder: (context, c, _) => ToolButton(
+                icon: switch (layout.style) {
+                  'grid' => Icons.grid_view_outlined,
+                  'table' => Icons.table_rows_outlined,
+                  _ => Icons.view_list_outlined,
+                },
+                tooltip: s.displayStyle,
+                onPressed: () => c.isOpen ? c.close() : c.open(),
+              ),
+              menuChildren: [
+                for (final (v, icon, label) in [
+                  ('list', Icons.view_list_outlined, s.listView),
+                  ('grid', Icons.grid_view_outlined, s.gridView),
+                  ('table', Icons.table_rows_outlined, s.tableView),
+                ])
+                  MenuItemButton(
+                    leadingIcon: Icon(icon, size: 16),
+                    trailingIcon: layout.style == v ? const Icon(Icons.check, size: 16) : null,
+                    onPressed: () => ref.read(layoutProvider.notifier).setStyle(v),
+                    child: Text(label),
+                  ),
+              ],
             ),
             ToolButton(
               icon: Icons.refresh,
@@ -185,9 +206,16 @@ class _DocumentListPaneState extends ConsumerState<DocumentListPane> {
                         title: s.noDocuments,
                         message: query.search.isNotEmpty ? s.noDocumentsSearch : null);
               }
-              return layout.grid
-                  ? _Grid(docs: d.items, loadingMore: d.loadingMore, scroll: _scroll)
-                  : _List(docs: d.items, loadingMore: d.loadingMore, scroll: _scroll);
+              return switch (layout.style) {
+                'grid' => _Grid(docs: d.items, loadingMore: d.loadingMore, scroll: _scroll),
+                'table' => DocumentTable(
+                    docs: d.items,
+                    loadingMore: d.loadingMore,
+                    scroll: _scroll,
+                    onTap: (id) => _onDocTap(ref, id),
+                  ),
+                _ => _List(docs: d.items, loadingMore: d.loadingMore, scroll: _scroll),
+              };
             },
           ),
         ),

@@ -81,7 +81,7 @@ void main() {
     await snap(tester, '02_setup_error');
 
     // Benutzer + Passwort
-    await tester.tap(find.text('Passwort'));
+    await tester.tap(find.text('Kennwort'));
     await settle(tester, 300);
     final f2 = find.byType(TextField);
     await tester.enterText(f2.at(1), 'michael');
@@ -109,7 +109,7 @@ void main() {
     await tester.enterText(title, 'Stromrechnung Dezember 2026 (bezahlt)');
     await settle(tester, 300);
     await snap(tester, '05_dirty');
-    await tester.tap(find.textContaining('Sichern'));
+    await tester.tap(find.textContaining('Speichern'));
     await settle(tester, 2000);
     expect(find.text('Stromrechnung Dezember 2026 (bezahlt)'), findsWidgets);
 
@@ -134,12 +134,21 @@ void main() {
     await snap(tester, '06_bulk');
 
     // --- Rasteransicht -----------------------------------------------------
-    await tester.tap(find.byTooltip('Rasteransicht'));
+    Future<void> style(String name) async {
+      await tester.tap(find.byTooltip('Darstellung'));
+      await settle(tester, 400);
+      await tester.tap(find.text(name).last);
+      await settle(tester, 800);
+    }
+    await style('Rasteransicht');
     await tester.tap(find.text('Lohnabrechnung November').first);
     await settle(tester, 2500);
     await snap(tester, '07_grid');
-    await tester.tap(find.byTooltip('Listenansicht'));
-    await settle(tester, 500);
+    await style('Tabelle');
+    await tester.tap(find.text('Lohnabrechnung November').first);
+    await settle(tester, 1500);
+    await snap(tester, '41_table');
+    await style('Listenansicht');
 
     // --- Befehlspalette ----------------------------------------------------
     await withMod(tester, LogicalKeyboardKey.keyK);
@@ -221,21 +230,21 @@ void main() {
     await tester.tap(find.text('Korrespondent ist …'));
     await settle(tester, 800);
     await tester.tap(find.text('Sparkasse').last);
-    await tester.tap(find.widgetWithText(FilledButton, 'Übernehmen'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Anwenden'));
     await settle(tester, 2500);
     expect(find.text('Kontoauszug 11/2026'), findsOneWidget);
     expect(find.text('Lohnabrechnung November'), findsNothing);
     expect(find.text('Korrespondent ist: Sparkasse'), findsOneWidget);
     await snap(tester, '19_filter');
-    await tester.tap(find.text('Als Ansicht sichern …'));
+    await tester.tap(find.text('Als Ansicht speichern …'));
     await settle(tester, 600);
     await tester.enterText(find.byType(TextField).last, 'Sparkasse-Test');
     await settle(tester, 300);
-    await tester.tap(find.widgetWithText(FilledButton, 'Sichern'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Speichern'));
     await settle(tester, 2500);
     expect(find.text('Sparkasse-Test'), findsWidgets);
     expect(find.text('Korrespondent ist: Sparkasse'), findsOneWidget);
-    expect(find.text('Als Ansicht sichern …'), findsNothing); // Ansicht = Filter
+    expect(find.text('Als Ansicht speichern …'), findsNothing); // Ansicht = Filter
 
     // --- Verwaltung: Tag anlegen und löschen -------------------------------
     await tester.tap(find.text('Verwaltung'));
@@ -246,7 +255,7 @@ void main() {
     await tester.enterText(find.byType(TextField).last, 'Urlaub');
     await settle(tester, 300);
     await snap(tester, '21_tag_editor');
-    await tester.tap(find.widgetWithText(FilledButton, 'Sichern'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Speichern'));
     await settle(tester, 2000);
     expect(find.text('Urlaub'), findsWidgets);
     await tester.tap(find.text('Urlaub').last);
@@ -292,7 +301,7 @@ void main() {
     await tester.tap(find.byTooltip('Nach rechts drehen').first);
     await settle(tester, 500);
     await snap(tester, '24_pages');
-    await tester.tap(find.widgetWithText(FilledButton, 'Übernehmen'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Anwenden'));
     await settle(tester, 4500);
     expect(find.text('Fertig verarbeitet'), findsOneWidget);
     await tester.tap(find.text('Details'));
@@ -306,8 +315,8 @@ void main() {
       await settle(tester, 1200);
     }
 
-    await more('Freigabelinks …');
-    expect(find.text('Noch keine Freigabelinks'), findsOneWidget);
+    await more('Linkfreigaben …');
+    expect(find.text('Noch keine Linkfreigaben'), findsOneWidget);
     await tester.tap(find.text('Link erstellen'));
     await settle(tester, 1500);
     expect(find.textContaining('/share/'), findsOneWidget);
@@ -331,16 +340,24 @@ void main() {
     await tester.tap(find.text('Anna Muster (anna)').last);
     await settle(tester, 600);
     await snap(tester, '27_permissions');
-    await tester.tap(find.widgetWithText(FilledButton, 'Sichern'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Speichern'));
     await settle(tester, 1500);
     expect(find.text('Berechtigungen gespeichert'), findsOneWidget);
 
     // --- Übersicht, Aufgaben, Protokolle -----------------------------------
-    await tester.tap(find.text('Übersicht'));
+    await tester.tap(find.text('Startseite'));
     await settle(tester, 3000);
     expect(find.text('Zuletzt hinzugefügt'), findsOneWidget);
     expect(find.text('Dateitypen'), findsOneWidget);
     await snap(tester, '28_dashboard');
+    // Ansichten anordnen (gespeichert in den UI-Einstellungen)
+    await tester.tap(find.byTooltip('Ansichten anordnen').last);
+    await settle(tester, 800);
+    await snap(tester, '42_reorder');
+    await tester.drag(find.byIcon(Icons.drag_handle).last, const Offset(0, -60));
+    await settle(tester, 600);
+    await tester.tap(find.widgetWithText(FilledButton, 'Speichern'));
+    await settle(tester, 1500);
     await tester.tap(find.text('Aufgaben').first);
     await settle(tester, 2000);
     expect(find.text('kaputt.pdf'), findsOneWidget);
@@ -360,12 +377,12 @@ void main() {
     await snap(tester, '31_admin_workflows');
     await tester.tap(find.text('Rechnungen taggen'));
     await settle(tester, 1000);
-    expect(find.text('Workflow bearbeiten'), findsOneWidget);
+    expect(find.text('Arbeitsablauf bearbeiten'), findsOneWidget);
     await snap(tester, '32_workflow_editor');
-    await tester.tap(find.widgetWithText(FilledButton, 'Sichern'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Speichern'));
     await settle(tester, 1500);
-    expect(find.text('Workflow bearbeiten'), findsNothing);
-    await tester.tap(find.text('Mail'));
+    expect(find.text('Arbeitsablauf bearbeiten'), findsNothing);
+    await tester.tap(find.text('E-Mail').first);
     await settle(tester, 1500);
     expect(find.text('Rechnungen per Mail'), findsOneWidget);
     await snap(tester, '33_admin_mail');
@@ -378,10 +395,31 @@ void main() {
     await tester.enterText(userFields.at(0), 'tester');
     await tester.enterText(userFields.at(4), 'geheim123');
     await settle(tester, 400);
-    await tester.tap(find.widgetWithText(FilledButton, 'Sichern'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Speichern'));
     await settle(tester, 1500);
     expect(find.text('tester'), findsOneWidget);
     await snap(tester, '34_admin_users');
+    // Globale Rechte: Matrix mit geerbten Rechten aus der Gruppe
+    await tester.tap(find.text('Anna Muster (anna)'));
+    await settle(tester, 1000);
+    expect(find.text('Gespeicherte Ansicht'), findsOneWidget);
+    await snap(tester, '43_user_permissions');
+    await tester.tap(find.widgetWithText(FilledButton, 'Speichern'));
+    await settle(tester, 1500);
+    // Systemstatus
+    await tester.tap(find.text('System'));
+    await settle(tester, 2000);
+    expect(find.text('Integritätsprüfung'), findsOneWidget);
+    await snap(tester, '44_system');
+    await tester.tap(find.byTooltip('Jetzt ausführen').last);
+    await settle(tester, 1200);
+    expect(find.textContaining('Aufgabe gestartet'), findsOneWidget);
+    // Schmale Seitenleiste
+    await tester.tap(find.byTooltip('Seitenleiste verkleinern'));
+    await settle(tester, 1200);
+    await snap(tester, '45_slim_sidebar');
+    await tester.tap(find.byTooltip('Seitenleiste erweitern'));
+    await settle(tester, 1000);
 
     // --- Dunkel + Einstellungen --------------------------------------------
     await container.read(appSettingsProvider.notifier).setTheme('dark');
@@ -393,6 +431,22 @@ void main() {
     await withMod(tester, LogicalKeyboardKey.comma);
     await settle(tester, 1000);
     await snap(tester, '13_settings');
+    // Designfarbe wie Weboberfläche (Mock: Blau), Logo-Schalter sichtbar
+    await tester.ensureVisible(find.text('Wie Weboberfläche'));
+    await settle(tester, 300);
+    await tester.tap(find.text('Wie Weboberfläche'));
+    await settle(tester, 1000);
+    expect(find.text('Logo der Weboberfläche anzeigen'), findsOneWidget);
+    await snap(tester, '37_theme_color_server');
+    await tester.ensureVisible(find.text('Eigene Farbe'));
+    await settle(tester, 300);
+    await tester.tap(find.text('Eigene Farbe'));
+    await settle(tester, 800);
+    await snap(tester, '38_theme_color_custom');
+    await tester.ensureVisible(find.text('Standard').last);
+    await settle(tester, 300);
+    await tester.tap(find.text('Standard').last);
+    await settle(tester, 800);
     // Kürzel anpassen: „Aus Posteingang“ auf D legen, dann alles zurück
     final scEntry = find.descendant(of: find.byType(Dialog), matching: find.text('Aus Posteingang'));
     await tester.ensureVisible(scEntry);
@@ -402,7 +456,7 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.keyD);
     await settle(tester, 300);
     await snap(tester, '35_shortcut_record');
-    await tester.tap(find.widgetWithText(FilledButton, 'Sichern').last);
+    await tester.tap(find.widgetWithText(FilledButton, 'Speichern').last);
     await settle(tester, 600);
     expect(find.descendant(of: find.byType(Dialog), matching: find.text('D')), findsOneWidget);
     await snap(tester, '36_shortcuts');
@@ -412,6 +466,16 @@ void main() {
     await container.read(appSettingsProvider.notifier).setTheme('light');
     await settle(tester, 1500);
     await snap(tester, '14_light');
+    // Startseite mit eigenem Logo des Servers (hell und dunkel)
+    await tester.tap(find.text('Startseite').first);
+    await settle(tester, 2500);
+    expect(find.text('Büro Muster'), findsOneWidget);
+    await snap(tester, '39_dashboard_logo');
+    await container.read(appSettingsProvider.notifier).setTheme('dark');
+    await settle(tester, 1500);
+    await snap(tester, '40_dashboard_dark');
+    await container.read(appSettingsProvider.notifier).setTheme('light');
+    await settle(tester, 800);
 
     await config.resetAll();
   });
