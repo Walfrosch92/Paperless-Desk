@@ -421,12 +421,12 @@ class _MetadataEditorState extends ConsumerState<MetadataEditor>
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          Icon(Icons.auto_awesome_outlined, size: 15, color: scheme.primary),
+          Icon(Icons.auto_awesome_outlined, size: 15, color: scheme.accentText),
           const SizedBox(width: 6),
           Expanded(
             child: Text(s.suggestions,
                 style: TextStyle(
-                    fontSize: 12, fontWeight: FontWeight.w600, color: scheme.primary)),
+                    fontSize: 12, fontWeight: FontWeight.w600, color: scheme.accentText)),
           ),
           if (aiEnabled && ai == null)
             TextButton.icon(
@@ -446,10 +446,10 @@ class _MetadataEditorState extends ConsumerState<MetadataEditor>
         if (ai != null) ...[
           const SizedBox(height: 10),
           Row(children: [
-            Icon(Icons.auto_awesome, size: 13, color: scheme.primary),
+            Icon(Icons.auto_awesome, size: 13, color: scheme.accentText),
             const SizedBox(width: 5),
             Text(s.aiSuggestions,
-                style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: scheme.primary)),
+                style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: scheme.accentText)),
           ]),
           const SizedBox(height: 6),
           switch (ai) {
@@ -586,19 +586,19 @@ class _SuggestChip extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return Material(
       color: scheme.surface,
-      shape: StadiumBorder(side: BorderSide(color: scheme.primary.withValues(alpha: 0.4))),
+      shape: StadiumBorder(side: BorderSide(color: scheme.accentText.withValues(alpha: 0.4))),
       child: InkWell(
         customBorder: const StadiumBorder(),
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Icon(icon, size: 13, color: scheme.primary),
+            Icon(icon, size: 13, color: scheme.accentText),
             const SizedBox(width: 4),
             Flexible(
               child: Text(label,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 12, color: scheme.primary)),
+                  style: TextStyle(fontSize: 12, color: scheme.accentText)),
             ),
             if (isNew) ...[
               const SizedBox(width: 4),

@@ -53,7 +53,9 @@ Die App sucht selbst nach Updates und installiert sie auf Wunsch. / The app chec
 
 - 📂 Dateien **ins Fenster** oder **aufs Dock-Symbol** (macOS) ziehen, **Rechtsklick → „Zu Paperless hochladen“** (Windows)
   oder per Dialog mit Titel, Korrespondent, Typ und Tags
-- ⏳ Die App verfolgt die Verarbeitung in Paperless und meldet Fehler wie Duplikate
+- ⏳ Die App verfolgt die Verarbeitung in Paperless (live, wenn der Server es zulässt) und meldet Fehler wie Duplikate
+- 🖨 **Direkt scannen** (macOS: Image Capture, Windows: WIA) und **Ordner überwachen** – neue Dateien werden automatisch hochgeladen
+- 🔔 **Mitteilung**, wenn ein Dokument fertig ist – ein Klick öffnet es zum Bearbeiten
 
 ### 🛠 Werkzeuge
 
@@ -61,7 +63,8 @@ Die App sucht selbst nach Updates und installiert sie auf Wunsch. / The app chec
 - 🔗 **Freigabelinks** mit Ablaufdatum, **per E-Mail senden** über den Paperless-Mailserver, **ZIP-Download**
 - 🔐 **Besitzer & Berechtigungen** für Benutzer und Gruppen
 - 🗑 **Papierkorb**: wiederherstellen oder endgültig löschen
-- 🏷 **Verwaltung**: Tags, Korrespondenten, Dokumenttypen, Speicherpfade und Ansichten – mit automatischer Zuordnung
+- 🖨 **Drucken** und Dokument **in eigenem Fenster** öffnen
+- 🏷 **Verwaltung**: Tags, Korrespondenten, Dokumenttypen, Speicherpfade, Ansichten und Zusatzfelder – mit automatischer Zuordnung; Anzeige und Spalten je Ansicht
 - ⚙️ **Aufgaben & Protokolle**: Hintergrundaufgaben mit Status und Fehlern, Server-Logs mit Filter
 
 ### ✨ KI (Paperless-ngx 3.0+)
@@ -71,8 +74,9 @@ Die App sucht selbst nach Updates und installiert sie auf Wunsch. / The app chec
 
 ### 🛡 Administration (nur für Administratoren)
 
-- 🔀 **Workflows**: Auslöser (Verarbeitung, hinzugefügt, geändert, zeitgesteuert) und Aktionen (zuweisen, entfernen)
-- 📧 **Mail**: Mail-Konten mit Verbindungstest und „Jetzt abrufen“, Mail-Regeln
+- 🔀 **Workflows**: Auslöser (Verarbeitung, hinzugefügt, geändert, zeitgesteuert) und Aktionen (zuweisen, entfernen, E-Mail, Webhook)
+- 📧 **Mail**: Mail-Konten (auch Gmail/Outlook per OAuth) mit Verbindungstest und „Jetzt abrufen“, Mail-Regeln mit Liste der verarbeiteten E-Mails
+- 🔧 **Konfiguration**: OCR, Barcodes, Titel und Logo der Anwendung
 - 👥 **Benutzer & Gruppen** anlegen, bearbeiten, löschen – mit globalen Berechtigungen
 - 🩺 **Systemstatus**: Speicher, Datenbank, Suchindex, Klassifikator, Integritätsprüfung
 
@@ -96,6 +100,8 @@ Da die App nicht von Apple notarisiert ist, blockiert macOS den ersten Start. Da
 - 🎨 Designfarbe wie in der Weboberfläche oder frei wählbar; das eigene Logo des Servers erscheint in Seitenleiste und Startseite
 - 🗂 Liste, Raster oder Tabelle; schmale Seitenleiste; Ansichten auf Startseite und Seitenleiste sortierbar
 - 🔒 Anmeldung per API-Token oder Benutzer & Passwort; Einstellungen des PaperlessUploader werden übernommen
+- 👤 **Eigenes Profil**: Name, E-Mail, Kennwort, neues API-Token, Zwei-Faktor-Authentifizierung
+- 🔍 **Globale Suche** über Dokumente, Ansichten, Stammdaten und Admin-Objekte – auch **systemweit per Tastenkürzel** (z. B. ⌃⌥P)
 - ⌨️ Tastenkürzel für alle wichtigen Befehle – frei anpassbar unter *Einstellungen → Tastaturkürzel*
 
 ---
@@ -118,7 +124,9 @@ Da die App nicht von Apple notarisiert ist, blockiert macOS den ersten Start. Da
 
 - 📂 Drop files **into the window** or **onto the Dock icon** (macOS), **right-click → "Upload to Paperless"** (Windows)
   or use the dialog with title, correspondent, type and tags
-- ⏳ The app follows processing in Paperless and reports errors such as duplicates
+- ⏳ The app follows processing in Paperless (live when the server allows it) and reports errors such as duplicates
+- 🖨 **Scan directly** (macOS: Image Capture, Windows: WIA) and **watch a folder** – new files are uploaded automatically
+- 🔔 **Notification** when a document is ready – one click opens it for editing
 
 ### 🛠 Tools
 
@@ -126,7 +134,8 @@ Da die App nicht von Apple notarisiert ist, blockiert macOS den ersten Start. Da
 - 🔗 **Share links** with expiry, **send by email** via the Paperless mail server, **ZIP download**
 - 🔐 **Owner & permissions** for users and groups
 - 🗑 **Trash**: restore or delete permanently
-- 🏷 **Manage**: tags, correspondents, document types, storage paths and views – with automatic matching
+- 🖨 **Print** and open a document **in its own window**
+- 🏷 **Manage**: tags, correspondents, document types, storage paths, views and custom fields – with automatic matching; display and columns per view
 - ⚙️ **Tasks & logs**: background tasks with status and errors, server logs with filter
 
 ### ✨ AI (Paperless-ngx 3.0+)
@@ -136,8 +145,9 @@ Da die App nicht von Apple notarisiert ist, blockiert macOS den ersten Start. Da
 
 ### 🛡 Administration (administrators only)
 
-- 🔀 **Workflows**: triggers (consumption, added, updated, scheduled) and actions (assignment, removal)
-- 📧 **Mail**: mail accounts with connection test and "Process now", mail rules
+- 🔀 **Workflows**: triggers (consumption, added, updated, scheduled) and actions (assignment, removal, email, webhook)
+- 📧 **Mail**: mail accounts (including Gmail/Outlook via OAuth) with connection test and "Process now", mail rules with a list of processed mail
+- 🔧 **Configuration**: OCR, barcodes, application title and logo
 - 👥 **Users & groups**: create, edit, delete – with global permissions
 - 🩺 **System status**: storage, database, search index, classifier, sanity checker
 
@@ -161,4 +171,6 @@ The app is not notarized by Apple, so macOS blocks the first launch. Click **"Op
 - 🎨 Theme color from the web UI or your own; the server's custom logo is shown in the sidebar and on the dashboard
 - 🗂 List, grid or table; slim sidebar; sortable views on dashboard and sidebar
 - 🔒 Sign in with API token or username & password; PaperlessUploader settings are picked up
+- 👤 **Your profile**: name, email, password, new API token, two-factor authentication
+- 🔍 **Global search** across documents, views, metadata and admin objects – also **system-wide via hotkey** (e.g. ⌃⌥P)
 - ⌨️ Keyboard shortcuts for all main commands – fully customizable under *Settings → Keyboard shortcuts*

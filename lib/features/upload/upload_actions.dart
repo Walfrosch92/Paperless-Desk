@@ -3,10 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/api/paperless_client.dart';
+import '../../core/platform/desktop.dart';
 import '../../core/state/metadata.dart';
 import '../../core/state/upload_queue.dart';
 import '../../design/theme.dart';
 import '../../l10n/strings.dart';
+import '../../l10n/strings_more.dart';
 import '../../shared/pickers.dart';
 import '../../shared/widgets.dart';
 
@@ -169,5 +171,21 @@ class _UploadDialogState extends ConsumerState<_UploadDialog> {
         ),
       ],
     );
+  }
+}
+
+/// Über den Scanner des Systems scannen und das Ergebnis hochladen.
+Future<void> scanAndUpload(BuildContext context, WidgetRef ref) async {
+  final s = context.s;
+  try {
+    final paths = await scanDocuments(s.scanTitle);
+    if (!context.mounted) return;
+    if (paths.isEmpty) {
+      showMessage(context, s.scanCancelled);
+      return;
+    }
+    await showUploadDialog(context, ref, paths);
+  } catch (e) {
+    if (context.mounted) showMessage(context, '${s.scanFailed}: $e');
   }
 }

@@ -211,6 +211,15 @@ class SavedView {
   final bool sortReverse;
   final List<FilterRule> rules;
 
+  /// Darstellung wie in der Weboberfläche: table | smallCards | largeCards
+  /// (null = Standard der App).
+  final String? displayMode;
+
+  /// Angezeigte Felder (title, created, added, tag, correspondent,
+  /// documenttype, storagepath, asn, note, pagecount, owner, shared,
+  /// custom_field_<id>) – null = Standard.
+  final List<String>? displayFields;
+
   const SavedView({
     required this.id,
     required this.name,
@@ -219,6 +228,8 @@ class SavedView {
     required this.sortField,
     required this.sortReverse,
     required this.rules,
+    this.displayMode,
+    this.displayFields,
   });
 
   factory SavedView.fromJson(Map<String, dynamic> j) => SavedView(
@@ -232,6 +243,10 @@ class SavedView {
         .whereType<Map<String, dynamic>>()
         .map(FilterRule.fromJson)
         .toList(),
+    displayMode: j['display_mode'] as String?,
+    displayFields: j['display_fields'] is List
+        ? [for (final f in j['display_fields'] as List) '$f']
+        : null,
   );
 }
 
@@ -625,7 +640,12 @@ class GlobalSearchResult {
   final List<NamedObject> documentTypes;
   final List<NamedObject> storagePaths;
 
+  /// Weitere Treffer: (Gruppe, id, Name) – saved_views, users, groups,
+  /// custom_fields, mail_accounts, mail_rules, workflows.
+  final List<({String group, int id, String name})> others;
+
   const GlobalSearchResult({
+    this.others = const [],
     this.documents = const [],
     this.tags = const [],
     this.correspondents = const [],

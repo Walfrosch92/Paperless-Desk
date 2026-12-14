@@ -125,10 +125,37 @@ class UploadQueue extends Notifier<List<UploadItem>> {
         item.id,
         (i) => i.copyWith(phase: UploadPhase.processing, progress: 1),
       );
+      _tasks[taskId] = item.id;
       unawaited(_follow(item.id, taskId));
     } on ApiException catch (e) {
       _update(item.id, (i) => i.copyWith(phase: UploadPhase.failed, error: e));
     }
+  }
+
+  /// Task-ID → Upload-ID (für Meldungen über die Live-Verbindung).
+  final _tasks = <String, int>{};
+
+  /// Meldung der Live-Verbindung (WebSocket). Liefert true, wenn der Task zu
+  /// einem eigenen Upload gehört.
+  bool liveUpdate({
+    required String taskId,
+    required String status,
+    int? documentId,
+    String? message,
+  }) {
+    final id = _tasks[taskId];
+    if (id == null) return false;
+    final item = state.where((i) => i.id == id).firstOrNull;
+    if (item == null || item.finished) return true;
+    final st = status.toUpperCase();
+    if (st == 'SUCCESS' && documentId != null) {
+      _update(id, (i) => i.copyWith(phase: UploadPhase.done, documentId: documentId));
+      ref.invalidate(documentListProvider);
+      ref.invalidate(inboxCountProvider);
+    } else if (st == 'FAILED' || st == 'FAILURE') {
+      _update(id, (i) => i.copyWith(phase: UploadPhase.failed, message: _cleanResult(message)));
+    }
+    return true;
   }
 
   /// Verarbeitung verfolgen – höchstens 15 Minuten.
@@ -139,7 +166,8 @@ class UploadQueue extends Notifier<List<UploadItem>> {
     while (DateTime.now().isBefore(deadline)) {
       await Future<void>.delayed(delay);
       if (delay < const Duration(seconds: 4)) delay *= 2;
-      if (!state.any((i) => i.id == id)) return; // entfernt
+      final cur = state.where((i) => i.id == id).firstOrNull;
+      if (cur == null || cur.finished) return; // entfernt oder per Live-Meldung fertig
       TaskStatus? s;
       try {
         s = await client.task(taskId);

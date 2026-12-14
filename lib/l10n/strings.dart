@@ -586,6 +586,9 @@ class S {
   String get reorderViews => _('Ansichten anordnen', 'Reorder views');
   String get collapseSidebar => _('Seitenleiste verkleinern', 'Collapse sidebar');
   String get expandSidebar => _('Seitenleiste erweitern', 'Expand sidebar');
+  String uploadReady(String name) => _('„$name“ ist fertig verarbeitet.', '"$name" has been processed.');
+  String uploadsReady(int n) => _('$n Dokumente sind fertig verarbeitet.', '$n documents have been processed.');
+  String get editNow => _('Bearbeiten', 'Edit');
 }
 
 extension SContext on BuildContext {

@@ -1,5 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../../core/platform/desktop.dart';
+import '../../l10n/strings_more.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 import '../../core/api/models.dart';
@@ -99,7 +102,7 @@ class DocumentDetail extends ConsumerWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Expanded(child: _Preview(doc: doc)),
+              Expanded(child: DocumentPreview(doc: doc)),
               if (layout.inspector) ...[
                 VerticalDivider(width: 1, color: surfaces.hairline),
                 SizedBox(
@@ -233,6 +236,18 @@ class _DetailHeader extends ConsumerWidget {
             ),
             menuChildren: [
               MenuItemButton(
+                leadingIcon: const Icon(Icons.open_in_new, size: 17),
+                onPressed: () => openDocumentWindow(doc.id, doc.title),
+                child: Text(s.openInWindow),
+              ),
+              if (doc.isPdfPreview || doc.isImage)
+                MenuItemButton(
+                  leadingIcon: const Icon(Icons.print_outlined, size: 17),
+                  onPressed: () => printDocument(context, ref, doc),
+                  child: Text(s.print),
+                ),
+              const Divider(),
+              MenuItemButton(
                 leadingIcon: const Icon(Icons.public, size: 17),
                 onPressed: () => actions.openInBrowser(doc.id),
                 child: Text(s.openInBrowser),
@@ -337,9 +352,10 @@ class _DetailHeader extends ConsumerWidget {
   }
 }
 
-class _Preview extends ConsumerWidget {
+/// Vorschau eines Dokuments (PDF, Bild oder Text) – auch im eigenen Fenster.
+class DocumentPreview extends ConsumerWidget {
   final Document doc;
-  const _Preview({required this.doc});
+  const DocumentPreview({super.key, required this.doc});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

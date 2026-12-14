@@ -130,7 +130,7 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Row(children: [
-                        Icon(Icons.auto_awesome_outlined, size: 20, color: scheme.primary),
+                        Icon(Icons.auto_awesome_outlined, size: 20, color: scheme.accentText),
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(s.legacyFound(Uri.tryParse(_legacy!.server)?.host ?? _legacy!.server),

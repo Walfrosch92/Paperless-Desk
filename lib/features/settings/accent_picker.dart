@@ -15,8 +15,7 @@ class AccentPicker extends ConsumerStatefulWidget {
 
 class _AccentPickerState extends ConsumerState<AccentPicker> {
   static const _swatches = [
-    Color(0xFF2F6B5A), // Standard (App-Grün)
-    Color(0xFF17541F), // Paperless-Grün
+    Color(0xFF17541F), // Paperless-Grün (Standard)
     Color(0xFF1E6FD9),
     Color(0xFF3949AB),
     Color(0xFF7B4CC2),
@@ -29,9 +28,14 @@ class _AccentPickerState extends ConsumerState<AccentPicker> {
     Color(0xFF424242),
   ];
 
-  late final _hex = TextEditingController(text: ref.read(appSettingsProvider).accent?.startsWith('#') == true
-      ? ref.read(appSettingsProvider).accent
-      : '');
+  late final TextEditingController _hex;
+
+  @override
+  void initState() {
+    super.initState();
+    final accent = ref.read(appSettingsProvider).accent;
+    _hex = TextEditingController(text: accent?.startsWith('#') == true ? accent : '');
+  }
 
   @override
   void dispose() {

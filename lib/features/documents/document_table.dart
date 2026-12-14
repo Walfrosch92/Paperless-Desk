@@ -17,12 +17,16 @@ class DocumentTable extends ConsumerWidget {
   final bool loadingMore;
   final ScrollController scroll;
   final ValueChanged<int> onTap;
+
+  /// Spalten aus der gespeicherten Ansicht (null = nach Breite automatisch).
+  final List<String>? fields;
   const DocumentTable({
     super.key,
     required this.docs,
     required this.loadingMore,
     required this.scroll,
     required this.onTap,
+    this.fields,
   });
 
   @override
@@ -35,7 +39,7 @@ class DocumentTable extends ConsumerWidget {
 
     return LayoutBuilder(builder: (context, c) {
       final w = c.maxWidth;
-      final cols = <_Col>[
+      final auto = <_Col>[
         if (w > 520) _Col(s.asn, 70, SortField.asn, (d) => d.asn?.toString() ?? ''),
         _Col(s.title, null, SortField.title, (d) => d.title),
         if (w > 380)
@@ -46,6 +50,9 @@ class DocumentTable extends ConsumerWidget {
         if (w > 760) _Col(s.tags, 170, null, (_) => '', tags: true),
         if (w > 300) _Col(s.sortCreated, 96, SortField.created, (d) => formatDate(context, d.created)),
       ];
+      final cols = fields == null
+          ? auto
+          : [for (final f in fields!) ?_columnFor(context, s, meta, f)];
 
       Widget cellFor(_Col col, Document d, Color? fg) {
         final Widget child = col.tags
@@ -148,4 +155,68 @@ class _Col {
   final String Function(Document) value;
   final bool tags;
   const _Col(this.label, this.width, this.sort, this.value, {this.tags = false});
+}
+
+
+/// Standardfelder der Tabelle (wie die Weboberfläche).
+const kDefaultTableFields = ['asn', 'title', 'correspondent', 'documenttype', 'tag', 'created'];
+
+/// Alle wählbaren Felder einer Ansicht.
+List<String> tableFieldKeys(Metadata meta) => [
+      'title',
+      'created',
+      'added',
+      'asn',
+      'correspondent',
+      'documenttype',
+      'storagepath',
+      'tag',
+      'pagecount',
+      'note',
+      for (final f in meta.customFields.values) 'custom_field_${f.id}',
+    ];
+
+String tableFieldLabel(S s, Metadata meta, String f) => switch (f) {
+      'title' => s.title,
+      'created' => s.sortCreated,
+      'added' => s.sortAdded,
+      'asn' => s.asn,
+      'correspondent' => s.correspondent,
+      'documenttype' => s.documentType,
+      'storagepath' => s.storagePath,
+      'tag' => s.tags,
+      'pagecount' => s.pages,
+      'note' => s.notes,
+      _ when f.startsWith('custom_field_') =>
+        meta.customFields[int.tryParse(f.substring(13))]?.name ?? f,
+      _ => f,
+    };
+
+_Col? _columnFor(BuildContext context, S s, Metadata meta, String f) {
+  final label = tableFieldLabel(s, meta, f);
+  return switch (f) {
+    'title' => _Col(label, null, SortField.title, (d) => d.title),
+    'created' => _Col(label, 96, SortField.created, (d) => formatDate(context, d.created)),
+    'added' => _Col(label, 96, SortField.added, (d) => formatDate(context, d.added)),
+    'asn' => _Col(label, 70, SortField.asn, (d) => d.asn?.toString() ?? ''),
+    'correspondent' => _Col(label, 150, SortField.correspondent,
+        (d) => meta.correspondents[d.correspondent]?.name ?? ''),
+    'documenttype' => _Col(label, 140, null, (d) => meta.documentTypes[d.documentType]?.name ?? ''),
+    'storagepath' => _Col(label, 140, null, (d) => meta.storagePaths[d.storagePath]?.name ?? ''),
+    'tag' => _Col(label, 170, null, (_) => '', tags: true),
+    'pagecount' => _Col(label, 60, null, (d) => d.pageCount?.toString() ?? ''),
+    'note' => _Col(label, 60, null, (d) => d.notesCount > 0 ? '${d.notesCount}' : ''),
+    _ when f.startsWith('custom_field_') => _Col(label, 130, null, (d) {
+        final id = int.tryParse(f.substring(13));
+        final v = d.customFields.where((c) => c.field == id).firstOrNull?.value;
+        if (v == null) return '';
+        final field = meta.customFields[id];
+        if (field?.dataType == 'select') {
+          return field!.options.where((o) => '${o.id}' == '$v').firstOrNull?.label ?? '$v';
+        }
+        if (v is bool) return v ? '✓' : '';
+        return '$v';
+      }),
+    _ => null,
+  };
 }

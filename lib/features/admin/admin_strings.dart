@@ -96,8 +96,8 @@ extension AdminStrings on S {
   String get processNow => _t('Jetzt abrufen', 'Process now');
   String get processStarted => _t('Abruf gestartet', 'Processing started');
   String get oauthAccount => _t(
-    'OAuth-Konto (Gmail/Outlook) – Anmeldung nur in der Weboberfläche',
-    'OAuth account (Gmail/Outlook) – sign-in only in the web interface',
+    'OAuth-Konto (Gmail/Outlook) – die Anmeldung erneuerst du über „Gmail/Outlook verbinden“.',
+    'OAuth account (Gmail/Outlook) – renew the sign-in via "Connect Gmail/Outlook".',
   );
   String get account => _t('Konto', 'Account');
   String get folder => _t('Ordner', 'Folder');

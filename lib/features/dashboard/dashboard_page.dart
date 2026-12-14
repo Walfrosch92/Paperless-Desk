@@ -50,7 +50,7 @@ class DashboardPage extends ConsumerWidget {
                 Icon(
                   Icons.space_dashboard_outlined,
                   size: 20,
-                  color: scheme.primary,
+                  color: scheme.accentText,
                 ),
                 const SizedBox(width: 10),
                 Expanded(child: Text(s.dashboard, style: t.titleMedium)),
@@ -237,7 +237,7 @@ class _StatsBlock extends ConsumerWidget {
                       icon,
                       size: 16,
                       color: accent
-                          ? scheme.primary
+                          ? scheme.accentText
                           : Surfaces.of(context).muted,
                     ),
                     const SizedBox(width: 8),
@@ -259,7 +259,7 @@ class _StatsBlock extends ConsumerWidget {
                   style: TextStyle(
                     fontSize: 26,
                     fontWeight: FontWeight.w600,
-                    color: accent ? scheme.primary : null,
+                    color: accent ? scheme.accentText : null,
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
@@ -367,7 +367,7 @@ class _FileTypes extends StatelessWidget {
     final rest = sorted.skip(5).fold<int>(0, (a, e) => a + e.count);
     final total = sorted.fold<int>(0, (a, e) => a + e.count);
     final palette = [
-      scheme.primary,
+      scheme.accentText,
       const Color(0xFF5B8DEF),
       const Color(0xFFE5B53A),
       const Color(0xFFC86AA8),
@@ -472,7 +472,7 @@ class _DocListCard extends ConsumerWidget {
             padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
             child: Row(
               children: [
-                Icon(icon, size: 16, color: scheme.primary),
+                Icon(icon, size: 16, color: scheme.accentText),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(

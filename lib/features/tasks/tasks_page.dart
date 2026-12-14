@@ -38,7 +38,7 @@ class TasksPage extends ConsumerWidget {
                   Icon(
                     Icons.pending_actions_outlined,
                     size: 20,
-                    color: scheme.primary,
+                    color: scheme.accentText,
                   ),
                   const SizedBox(width: 10),
                   Expanded(
@@ -218,7 +218,7 @@ class _TaskListState extends ConsumerState<_TaskList> {
     final (icon, color, label) = switch (task.state) {
       TaskState.success => (
         Icons.check_circle_outline,
-        scheme.primary,
+        scheme.accentText,
         s.taskDone,
       ),
       TaskState.failure => (Icons.error_outline, scheme.error, s.taskFailed),

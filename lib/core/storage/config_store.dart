@@ -90,6 +90,28 @@ class ConfigStore {
   String? get shortcuts => _prefs.getString('shortcuts');
   Future<void> setShortcuts(String v) => _prefs.setString('shortcuts', v);
 
+  // --- Desktop-Funktionen ---------------------------------------------------
+
+  /// Mitteilung, wenn ein Upload fertig verarbeitet ist.
+  bool get notifyDone => _prefs.getBool('notify_done') ?? true;
+  Future<void> setNotifyDone(bool v) => _prefs.setBool('notify_done', v);
+
+  /// Überwachter Ordner (null = aus) und was danach mit der Datei passiert.
+  String? get watchFolder => _prefs.getString('watch_folder');
+  Future<void> setWatchFolder(String? v) =>
+      v == null ? _prefs.remove('watch_folder') : _prefs.setString('watch_folder', v);
+  String get watchAfter => _prefs.getString('watch_after') ?? 'move'; // move | delete | keep
+  Future<void> setWatchAfter(String v) => _prefs.setString('watch_after', v);
+
+  /// Bereits hochgeladene Dateien im überwachten Ordner („Pfad|Änderungszeit“).
+  List<String> get watchSeen => _prefs.getStringList('watch_seen') ?? const [];
+  Future<void> setWatchSeen(List<String> v) =>
+      _prefs.setStringList('watch_seen', v.length > 1000 ? v.sublist(v.length - 1000) : v);
+
+  /// Systemweites Tastenkürzel für die Schnellsuche ('' = aus).
+  String get globalHotkey => _prefs.getString('global_hotkey') ?? 'ctrl+alt+KeyP';
+  Future<void> setGlobalHotkey(String v) => _prefs.setString('global_hotkey', v);
+
   bool get slimSidebar => _prefs.getBool('slim_sidebar') ?? false;
   Future<void> setSlimSidebar(bool v) => _prefs.setBool('slim_sidebar', v);
 

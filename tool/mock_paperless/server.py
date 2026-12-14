@@ -100,7 +100,20 @@ emails = []
 next_id = [100]
 trash = []
 COLLECTIONS = {"tags": tags, "correspondents": correspondents, "document_types": doc_types,
-               "storage_paths": storage_paths, "saved_views": saved_views}
+               "storage_paths": storage_paths, "saved_views": saved_views, "custom_fields": custom_fields}
+PROFILE = {"email": "michael@example.org", "first_name": "Michael", "last_name": "Muster",
+           "auth_token": TOKEN, "social_accounts": [], "has_usable_password": True, "is_mfa_enabled": False}
+APP_CONFIG = [{"id": 1, "output_type": None, "pages": None, "language": "deu+eng", "mode": None,
+               "skip_archive_file": None, "image_dpi": None, "unpaper_clean": None, "deskew": None,
+               "rotate_pages": None, "rotate_pages_threshold": None, "max_image_pixels": None,
+               "color_conversion_strategy": None, "user_args": None, "app_title": None, "app_logo": None,
+               "barcodes_enabled": None, "barcode_enable_tag": None, "barcode_tag_mapping": None}]
+processed_mail = [
+    {"id": 1, "rule": 1, "folder": "INBOX", "uid": 11, "subject": "Ihre Rechnung Dezember",
+     "received": "2026-12-12T08:15:00+01:00", "processed": "2026-12-12T08:16:00+01:00", "status": "SUCCESS", "error": None},
+    {"id": 2, "rule": 1, "folder": "INBOX", "uid": 12, "subject": "Vertragsunterlagen",
+     "received": "2026-12-13T09:40:00+01:00", "processed": "2026-12-13T09:41:00+01:00", "status": "FAILED",
+     "error": "Unsupported mime type"}]
 documents[0]["versions"] = [
     {"id": 1, "added": "2026-12-06T10:01:00+01:00", "version_label": None, "checksum": "a1b2", "is_root": True}]
 history = {1: [
@@ -193,7 +206,8 @@ class H(BaseHTTPRequestHandler):
             return
         if p == "/api/ui_settings/":
             return self._send(200, {"user": {"id": 1, "username": "michael", "is_superuser": True},
-                                    "settings": {**UI_SETTINGS, "ai_enabled": AI_ENABLED}, "permissions": []})
+                                    "settings": {**UI_SETTINGS, "ai_enabled": AI_ENABLED,
+                                                 "gmail_oauth_url": "https://accounts.google.com/o/oauth2/auth?mock=1"}, "permissions": []})
         if p == "/api/status/":
             return self._send(200, {
                 "pngx_version": "2.20.0", "server_os": "Linux-6.8-x86_64", "install_type": "docker",
@@ -346,6 +360,17 @@ class H(BaseHTTPRequestHandler):
                 return self._send(200, task_list)
             t = tasks.get(q.get("task_id"))
             return self._send(200, [t] if t else [])
+        if p == "/api/profile/":
+            return self._send(200, PROFILE)
+        if p == "/api/profile/totp/":
+            return self._send(200, {"url": "otpauth://totp/Paperless:michael?secret=ABCDEFGHIJKLMNOP",
+                                    "qr_svg": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 21 21"><rect width="21" height="21" fill="#fff"/><rect x="1" y="1" width="7" height="7"/><rect x="13" y="1" width="7" height="7"/><rect x="1" y="13" width="7" height="7"/></svg>',
+                                    "secret": "ABCDEFGHIJKLMNOP"})
+        if p == "/api/config/":
+            return self._send(200, APP_CONFIG)
+        if p == "/api/processed_mail/":
+            rule = int(q.get("rule", "0"))
+            return self._send(200, page([x for x in processed_mail if x["rule"] == rule]))
         if p == "/api/search/":
             t = q.get("query", "").lower()
             return self._send(200, {
@@ -353,7 +378,11 @@ class H(BaseHTTPRequestHandler):
                 "tags": [x for x in tags if t in x["name"].lower()],
                 "correspondents": [x for x in correspondents if t in x["name"].lower()],
                 "document_types": [x for x in doc_types if t in x["name"].lower()],
-                "storage_paths": []})
+                "storage_paths": [],
+                "saved_views": [x for x in saved_views if t in x["name"].lower()],
+                "custom_fields": [x for x in custom_fields if t in x["name"].lower()],
+                "users": [], "groups": [], "mail_accounts": [], "mail_rules": [],
+                "workflows": [x for x in ADMIN["workflows"] if t in x["name"].lower()]})
         self._send(404, {"detail": "Not found."})
 
     def do_POST(self):
@@ -372,6 +401,18 @@ class H(BaseHTTPRequestHandler):
             return self._send(400, {"non_field_errors": ["Unable to log in."]})
         if not self._auth():
             return
+        if p == "/api/profile/generate_auth_token/":
+            return self._send(200, TOKEN)
+        if p == "/api/profile/totp/":
+            b = self._json(); LOG.append("  totp " + json.dumps(b))
+            if b.get("code") == "123456":
+                PROFILE["is_mfa_enabled"] = True
+                return self._send(200, {"success": True, "recovery_codes": ["aaaa-1111", "bbbb-2222"]})
+            return self._send(400, {"detail": "Invalid code"})
+        if p == "/api/processed_mail/bulk_delete/":
+            ids = self._json().get("mail_ids", [])
+            processed_mail[:] = [x for x in processed_mail if x["id"] not in ids]
+            return self._send(200, {"result": "OK", "deleted_mail_ids": ids})
         if p == "/api/mail_accounts/test/":
             return self._send(200, {"success": True})
         if re.match(r"^/api/mail_accounts/\d+/process/$", p):
@@ -480,7 +521,7 @@ class H(BaseHTTPRequestHandler):
             notes.setdefault(i, []).append({"id": int(time.time()), "note": self._json()["note"],
                                             "created": "2026-12-14T12:00:00+01:00", "user": {"id": 1, "username": "michael"}})
             return self._send(200, notes[i])
-        m = re.match(r"^/api/(tags|correspondents|document_types|storage_paths|saved_views)/$", p)
+        m = re.match(r"^/api/(tags|correspondents|document_types|storage_paths|saved_views|custom_fields)/$", p)
         if m:
             coll = COLLECTIONS[m.group(1)]
             b = self._json()
@@ -563,7 +604,7 @@ class H(BaseHTTPRequestHandler):
         if not self._auth():
             return
         p = urlparse(self.path).path
-        m = re.match(r"^/api/(tags|correspondents|document_types|storage_paths|saved_views)/(\d+)/$", p)
+        m = re.match(r"^/api/(tags|correspondents|document_types|storage_paths|saved_views|custom_fields)/(\d+)/$", p)
         if m:
             o = next((x for x in COLLECTIONS[m.group(1)] if x["id"] == int(m.group(2))), None)
             if not o:
@@ -577,6 +618,19 @@ class H(BaseHTTPRequestHandler):
                 return self._send(404, {"detail": "Not found."})
             b = self._json(); b.pop("password", None); LOG.append("  patch " + json.dumps(b)); o.update(b)
             return self._send(200, o)
+        if p == "/api/profile/":
+            b = self._json(); b.pop("password", None); LOG.append("  profile " + json.dumps(b)); PROFILE.update(b)
+            return self._send(200, PROFILE)
+        m = re.match(r"^/api/config/(\d+)/$", p)
+        if m:
+            if "multipart" in (self.headers.get("Content-Type") or ""):
+                self.rfile.read(int(self.headers.get("Content-Length") or 0))
+                APP_CONFIG[0]["app_logo"] = "/logo/muster.svg"; LOG.append("  config logo")
+            else:
+                b = self._json(); LOG.append("  config " + json.dumps(b)); APP_CONFIG[0].update(b)
+                if "app_title" in b:
+                    UI_SETTINGS["app_title"] = b["app_title"] or "Paperless-ngx"
+            return self._send(200, APP_CONFIG[0])
         m = re.match(r"^/api/documents/(\d+)/versions/(\d+)/$", p)
         if m:
             d = next(x for x in documents if x["id"] == int(m.group(1)))
@@ -600,11 +654,14 @@ class H(BaseHTTPRequestHandler):
         if not self._auth():
             return
         p = urlparse(self.path).path
+        if p == "/api/profile/totp/":
+            PROFILE["is_mfa_enabled"] = False
+            return self._send(204, b"")
         m = re.match(r"^/api/documents/(\d+)/$", p)
         if m:
             move_to_trash([int(m.group(1))])
             return self._send(204, b"")
-        m = re.match(r"^/api/(tags|correspondents|document_types|storage_paths|saved_views)/(\d+)/$", p)
+        m = re.match(r"^/api/(tags|correspondents|document_types|storage_paths|saved_views|custom_fields)/(\d+)/$", p)
         if m:
             coll = COLLECTIONS[m.group(1)]; i = int(m.group(2))
             coll[:] = [x for x in coll if x["id"] != i]

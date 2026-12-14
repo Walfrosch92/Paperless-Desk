@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'document_table.dart';
+import '../../l10n/strings_more.dart';
 
 import '../../core/api/document_query.dart';
 import '../../core/api/models.dart';
@@ -65,6 +66,24 @@ class _DocumentListPaneState extends ConsumerState<DocumentListPane> {
     final list = ref.watch(documentListProvider);
     final query = ref.watch(queryProvider);
     final layout = ref.watch(layoutProvider);
+    // Gespeicherte Ansicht: eigene Darstellung wie in der Weboberfläche.
+    final view = item is FilterItem && item.kind == FilterKind.view
+        ? meta.savedViews.where((v) => v.id == item.id).firstOrNull
+        : null;
+    final style = switch (view?.displayMode) {
+      'table' => 'table',
+      'smallCards' => 'list',
+      'largeCards' => 'grid',
+      _ => layout.style,
+    };
+    Future<void> setStyle(String v) async {
+      if (view == null) {
+        ref.read(layoutProvider.notifier).setStyle(v);
+        return;
+      }
+      final mode = switch (v) { 'table' => 'table', 'grid' => 'largeCards', _ => 'smallCards' };
+      await ref.read(metadataProvider.notifier).saveView(view.id, {'display_mode': mode});
+    }
 
     // Suchfeld leeren, wenn die Ansicht wechselt.
     ref.listen(searchProvider, (_, v) {
@@ -103,7 +122,7 @@ class _DocumentListPaneState extends ConsumerState<DocumentListPane> {
             _SortMenu(query: query),
             MenuAnchor(
               builder: (context, c, _) => ToolButton(
-                icon: switch (layout.style) {
+                icon: switch (style) {
                   'grid' => Icons.grid_view_outlined,
                   'table' => Icons.table_rows_outlined,
                   _ => Icons.view_list_outlined,
@@ -119,10 +138,44 @@ class _DocumentListPaneState extends ConsumerState<DocumentListPane> {
                 ])
                   MenuItemButton(
                     leadingIcon: Icon(icon, size: 16),
-                    trailingIcon: layout.style == v ? const Icon(Icons.check, size: 16) : null,
-                    onPressed: () => ref.read(layoutProvider.notifier).setStyle(v),
+                    trailingIcon: style == v ? const Icon(Icons.check, size: 16) : null,
+                    onPressed: () => setStyle(v),
                     child: Text(label),
                   ),
+                if (view != null) ...[
+                  const Divider(),
+                  SubmenuButton(
+                    leadingIcon: const Icon(Icons.view_column_outlined, size: 16),
+                    menuChildren: [
+                      for (final f in tableFieldKeys(meta))
+                        MenuItemButton(
+                          closeOnActivate: false,
+                          leadingIcon: Icon(
+                            (view.displayFields ?? kDefaultTableFields).contains(f)
+                                ? Icons.check_box
+                                : Icons.check_box_outline_blank,
+                            size: 16,
+                          ),
+                          onPressed: () {
+                            final cur = [...(view.displayFields ?? kDefaultTableFields)];
+                            cur.contains(f) ? cur.remove(f) : cur.add(f);
+                            if (!cur.contains('title')) cur.insert(0, 'title');
+                            ref.read(metadataProvider.notifier).saveView(view.id, {'display_fields': cur});
+                          },
+                          child: Text(tableFieldLabel(s, meta, f)),
+                        ),
+                    ],
+                    child: Text(s.displayFields),
+                  ),
+                  if (view.displayMode != null || view.displayFields != null)
+                    MenuItemButton(
+                      leadingIcon: const Icon(Icons.restart_alt, size: 16),
+                      onPressed: () => ref
+                          .read(metadataProvider.notifier)
+                          .saveView(view.id, {'display_mode': null, 'display_fields': null}),
+                      child: Text(s.resetDisplay),
+                    ),
+                ],
               ],
             ),
             ToolButton(
@@ -206,13 +259,14 @@ class _DocumentListPaneState extends ConsumerState<DocumentListPane> {
                         title: s.noDocuments,
                         message: query.search.isNotEmpty ? s.noDocumentsSearch : null);
               }
-              return switch (layout.style) {
+              return switch (style) {
                 'grid' => _Grid(docs: d.items, loadingMore: d.loadingMore, scroll: _scroll),
                 'table' => DocumentTable(
                     docs: d.items,
                     loadingMore: d.loadingMore,
                     scroll: _scroll,
                     onTap: (id) => _onDocTap(ref, id),
+                    fields: view?.displayFields,
                   ),
                 _ => _List(docs: d.items, loadingMore: d.loadingMore, scroll: _scroll),
               };
@@ -461,7 +515,7 @@ class _Grid extends ConsumerWidget {
                 color: on ? surfaces.selection : null,
                 borderRadius: BorderRadius.circular(kRadius),
                 border: Border.all(
-                    color: on ? scheme.primary : Colors.transparent, width: 1.5),
+                    color: on ? scheme.accentText : Colors.transparent, width: 1.5),
               ),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Expanded(

@@ -8,6 +8,7 @@ import '../../core/state/metadata.dart';
 import '../../core/state/session.dart';
 import '../../design/theme.dart';
 import '../../l10n/strings.dart';
+import '../../l10n/strings_more.dart';
 import '../../shared/widgets.dart';
 import '../documents/filter_bar.dart';
 import '../admin/admin_strings.dart';
@@ -92,11 +93,21 @@ class _SidebarState extends ConsumerState<Sidebar> {
           const ServerLogo(height: 34, padding: EdgeInsets.fromLTRB(16, 8, 16, 2)),
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
-            child: FilledButton.icon(
-              onPressed: () => pickAndUpload(context, ref),
-              icon: const Icon(Icons.upload_file_outlined, size: 18),
-              label: Text(s.upload),
-            ),
+            child: Row(children: [
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: () => pickAndUpload(context, ref),
+                  icon: const Icon(Icons.upload_file_outlined, size: 18),
+                  label: Text(s.upload),
+                ),
+              ),
+              const SizedBox(width: 6),
+              IconButton.outlined(
+                tooltip: s.scan,
+                onPressed: () => scanAndUpload(context, ref),
+                icon: const Icon(Icons.document_scanner_outlined, size: 18),
+              ),
+            ]),
           ),
           Expanded(
             child: ListView(

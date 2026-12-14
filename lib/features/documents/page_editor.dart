@@ -221,15 +221,15 @@ class _PageEditorState extends ConsumerState<_PageEditor> {
               child: VerticalDivider(
                 width: 2,
                 thickness: p.splitAfter ? 2 : 1,
-                color: p.splitAfter ? scheme.primary : surfaces.hairline,
+                color: p.splitAfter ? scheme.accentText : surfaces.hairline,
               ),
             ),
-            Icon(Icons.content_cut, size: 18, color: p.splitAfter ? scheme.primary : surfaces.muted),
+            Icon(Icons.content_cut, size: 18, color: p.splitAfter ? scheme.accentText : surfaces.muted),
             Expanded(
               child: VerticalDivider(
                 width: 2,
                 thickness: p.splitAfter ? 2 : 1,
-                color: p.splitAfter ? scheme.primary : surfaces.hairline,
+                color: p.splitAfter ? scheme.accentText : surfaces.hairline,
               ),
             ),
           ]),
@@ -294,7 +294,7 @@ class _PageEditorState extends ConsumerState<_PageEditor> {
           padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             Icon(selected ? Icons.radio_button_checked : Icons.radio_button_unchecked,
-                size: 18, color: selected ? Theme.of(context).colorScheme.primary : null),
+                size: 18, color: selected ? Theme.of(context).colorScheme.accentText : null),
             const SizedBox(width: 6),
             Text(label, style: const TextStyle(fontSize: 13)),
           ]),

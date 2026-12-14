@@ -16,6 +16,9 @@ import '../manage/manage_page.dart' show matchLabel;
 import 'admin_strings.dart';
 import 'permission_matrix.dart';
 import 'system_status.dart';
+import 'app_config.dart';
+import 'processed_mail.dart';
+import '../../l10n/strings_more.dart';
 
 typedef Json = Map<String, dynamic>;
 
@@ -40,7 +43,7 @@ class AdminPage extends ConsumerWidget {
     final scheme = Theme.of(context).colorScheme;
     final t = Theme.of(context).textTheme;
     return DefaultTabController(
-      length: 4,
+      length: 5,
       child: ColoredBox(
         color: surfaces.list,
         child: Column(
@@ -54,7 +57,7 @@ class AdminPage extends ConsumerWidget {
                   Icon(
                     Icons.admin_panel_settings_outlined,
                     size: 20,
-                    color: scheme.primary,
+                    color: scheme.accentText,
                   ),
                   const SizedBox(width: 10),
                   Expanded(
@@ -87,13 +90,14 @@ class AdminPage extends ConsumerWidget {
                   Tab(text: s.workflows),
                   Tab(text: s.mail),
                   Tab(text: s.usersGroups),
+                  Tab(text: s.configuration),
                   Tab(text: s.system),
                 ],
               ),
             ),
             Divider(height: 1, color: surfaces.hairline),
             const Expanded(
-              child: TabBarView(children: [_Workflows(), _Mail(), _Users(), SystemStatusView()]),
+              child: TabBarView(children: [_Workflows(), _Mail(), _Users(), AppConfigView(), SystemStatusView()]),
             ),
           ],
         ),
@@ -263,7 +267,7 @@ class _Row extends StatelessWidget {
               size: 18,
               color: dim
                   ? surfaces.muted
-                  : Theme.of(context).colorScheme.primary,
+                  : Theme.of(context).colorScheme.accentText,
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -401,6 +405,7 @@ class _Text extends StatefulWidget {
   final String? helper;
   final bool number;
   final bool obscure;
+  final int lines;
   final VoidCallback? onChanged;
   const _Text(
     this.map,
@@ -409,6 +414,7 @@ class _Text extends StatefulWidget {
     this.helper,
     this.number = false,
     this.obscure = false,
+    this.lines = 1,
     this.onChanged,
   });
 
@@ -432,6 +438,8 @@ class _TextState extends State<_Text> {
     child: TextField(
       controller: _c,
       obscureText: widget.obscure,
+      minLines: widget.lines > 1 ? widget.lines : null,
+      maxLines: widget.lines > 1 ? widget.lines + 4 : 1,
       keyboardType: widget.number ? TextInputType.number : null,
       inputFormatters: widget.number
           ? [FilteringTextInputFormatter.digitsOnly]
@@ -481,12 +489,16 @@ Widget _switch(
   String field,
   void Function(VoidCallback) setState, {
   bool def = false,
-}) => SwitchListTile(
-  dense: true,
-  contentPadding: EdgeInsets.zero,
-  title: Text(label, style: const TextStyle(fontSize: 13)),
-  value: map[field] as bool? ?? def,
-  onChanged: (v) => setState(() => map[field] = v),
+}) => Material(
+  // Eigene Material-Ebene: die Karten darunter haben eine Hintergrundfarbe.
+  type: MaterialType.transparency,
+  child: SwitchListTile(
+    dense: true,
+    contentPadding: EdgeInsets.zero,
+    title: Text(label, style: const TextStyle(fontSize: 13)),
+    value: map[field] as bool? ?? def,
+    onChanged: (v) => setState(() => map[field] = v),
+  ),
 );
 
 /// Zeile „Label: Wert  [Auswählen …]“ für Tags und Stammdaten.
@@ -711,10 +723,26 @@ Future<void> _editWorkflow(
         Align(
           alignment: Alignment.centerLeft,
           child: PopupMenuButton<int>(
-            onSelected: (t) => setState(() => actions.add({'type': t})),
+            onSelected: (t) => setState(() => actions.add({
+                  'type': t,
+                  if (t == 3)
+                    'email': {'subject': '', 'body': '', 'to': '', 'include_document': false},
+                  if (t == 4)
+                    'webhook': {
+                      'url': '',
+                      'use_params': true,
+                      'as_json': false,
+                      'params': <String, dynamic>{},
+                      'body': '',
+                      'headers': <String, dynamic>{},
+                      'include_document': false,
+                    },
+                })),
             itemBuilder: (_) => [
               PopupMenuItem(value: 1, child: Text(s.actAssign)),
               PopupMenuItem(value: 2, child: Text(s.actRemove)),
+              PopupMenuItem(value: 3, child: Text(s.actEmail)),
+              PopupMenuItem(value: 4, child: Text(s.actWebhook)),
             ],
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -724,13 +752,13 @@ Future<void> _editWorkflow(
                   Icon(
                     Icons.add,
                     size: 17,
-                    color: Theme.of(context).colorScheme.primary,
+                    color: Theme.of(context).colorScheme.accentText,
                   ),
                   const SizedBox(width: 6),
                   Text(
                     s.addAction,
                     style: TextStyle(
-                      color: Theme.of(context).colorScheme.primary,
+                      color: Theme.of(context).colorScheme.accentText,
                     ),
                   ),
                 ],
@@ -1017,24 +1045,95 @@ class _ActionEditor extends ConsumerWidget {
         ],
       );
     }
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    if (type == 3) {
+      if (a['email'] is! Map) a['email'] = <String, dynamic>{};
+      final e = a['email'] as Json;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            _actLabel(s, type),
-            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            s.editInWeb,
-            style: TextStyle(fontSize: 12, color: surfaces.muted),
-          ),
+          Text(s.actEmail, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+          const SizedBox(height: 8),
+          _Text(e, 'subject', s.emailSubject),
+          _Text(e, 'body', s.emailBody, lines: 4),
+          _Text(e, 'to', s.emailTo),
+          _switch(s.includeDocument, e, 'include_document', setState),
+          Text(s.placeholdersHint, style: TextStyle(fontSize: 11.5, color: surfaces.muted)),
         ],
-      ),
-    );
+      );
+    }
+    if (type == 4) {
+      if (a['webhook'] is! Map) a['webhook'] = <String, dynamic>{};
+      final w = a['webhook'] as Json;
+      final useParams = w['use_params'] != false;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(s.actWebhook, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+          const SizedBox(height: 8),
+          _Text(w, 'url', s.webhookUrl),
+          _switch(s.webhookUseParams, w, 'use_params', setState, def: true),
+          _switch(s.webhookAsJson, w, 'as_json', setState),
+          if (useParams)
+            _KvText(w, 'params', s.webhookParams, '=')
+          else
+            _Text(w, 'body', s.webhookBody, lines: 4),
+          _KvText(w, 'headers', s.webhookHeaders, ':'),
+          _switch(s.includeDocument, w, 'include_document', setState),
+          Text(s.placeholdersHint, style: TextStyle(fontSize: 11.5, color: surfaces.muted)),
+        ],
+      );
+    }
+    return const SizedBox.shrink();
   }
+}
+
+/// Schlüssel/Wert-Paare (Map) als Textzeilen „Name=Wert“ bzw. „Name: Wert“.
+class _KvText extends StatefulWidget {
+  final Json map;
+  final String field;
+  final String label;
+  final String sep;
+  const _KvText(this.map, this.field, this.label, this.sep);
+
+  @override
+  State<_KvText> createState() => _KvTextState();
+}
+
+class _KvTextState extends State<_KvText> {
+  late final _c = TextEditingController(
+    text: [
+      if (widget.map[widget.field] is Map)
+        for (final e in (widget.map[widget.field] as Map).entries)
+          '${e.key}${widget.sep == ':' ? ': ' : '='}${e.value}',
+    ].join('\n'),
+  );
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: TextField(
+          controller: _c,
+          minLines: 2,
+          maxLines: 6,
+          style: const TextStyle(fontFamily: 'Menlo', fontSize: 12.5),
+          decoration: InputDecoration(labelText: widget.label, isDense: true),
+          onChanged: (v) {
+            final out = <String, dynamic>{};
+            for (final line in v.split('\n')) {
+              final i = line.indexOf(widget.sep);
+              if (i <= 0) continue;
+              out[line.substring(0, i).trim()] = line.substring(i + 1).trim();
+            }
+            widget.map[widget.field] = out;
+          },
+        ),
+      );
 }
 
 // ---------------------------------------------------------------------------
@@ -1052,9 +1151,34 @@ class _Mail extends ConsumerWidget {
     String accountName(int? id) =>
         '${accounts.where((a) => _int(a['id']) == id).firstOrNull?['name'] ?? ''}';
 
+    final oauth = ref.watch(clientProvider).oauthUrls;
     return ListView(
       padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
       children: [
+        if (oauth.isNotEmpty) ...[
+          Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            if (oauth['gmail_oauth_url'] != null)
+              OutlinedButton.icon(
+                onPressed: () => launchUrl(Uri.parse(oauth['gmail_oauth_url']!)),
+                icon: const Icon(Icons.mail_outline, size: 17),
+                label: Text(s.connectGmail),
+              ),
+            if (oauth['outlook_oauth_url'] != null)
+              OutlinedButton.icon(
+                onPressed: () => launchUrl(Uri.parse(oauth['outlook_oauth_url']!)),
+                icon: const Icon(Icons.mail_outline, size: 17),
+                label: Text(s.connectOutlook),
+              ),
+            TextButton.icon(
+              onPressed: () => ref.invalidate(adminListProvider('mail_accounts')),
+              icon: const Icon(Icons.refresh, size: 16),
+              label: Text(s.reload),
+            ),
+          ]),
+          const SizedBox(height: 4),
+          Text(s.oauthHint, style: TextStyle(fontSize: 11.5, color: Surfaces.of(context).muted)),
+          const SizedBox(height: 16),
+        ],
         _ListSection(
           kind: 'mail_accounts',
           title: s.mailAccounts,
@@ -1112,6 +1236,11 @@ class _Mail extends ConsumerWidget {
             ].where((e) => e.isNotEmpty).join(' · '),
             dim: r['enabled'] == false,
             trailing: [
+              ToolButton(
+                icon: Icons.history,
+                tooltip: s.processedMail,
+                onPressed: () => showProcessedMail(context, _int(r['id'])!, '${r['name'] ?? ''}'),
+              ),
               Switch(
                 value: r['enabled'] != false,
                 onChanged: (v) =>

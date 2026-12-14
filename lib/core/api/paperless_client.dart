@@ -251,6 +251,11 @@ class PaperlessClient {
       client._appLogo = logo is String && logo.isNotEmpty ? logo : null;
       final title = settings is Map ? settings['app_title'] : null;
       client._appTitle = title is String && title.isNotEmpty ? title : null;
+      if (settings is Map) {
+        for (final k in const ['gmail_oauth_url', 'outlook_oauth_url']) {
+          if (settings[k] is String && (settings[k] as String).isNotEmpty) client._oauth[k] = settings[k] as String;
+        }
+      }
       return client;
     } catch (e) {
       final ex = ApiException.from(e);
@@ -270,6 +275,18 @@ class PaperlessClient {
   String? _themeColor;
   String? _appLogo;
   String? _appTitle;
+  final _oauth = <String, String>{};
+
+  /// OAuth-Start-URLs für Mailkonten (gmail_oauth_url, outlook_oauth_url),
+  /// sofern auf dem Server eingerichtet.
+  Map<String, String> get oauthUrls => _oauth;
+
+  /// Verarbeitete E-Mails einer Regel.
+  Future<List<Map<String, dynamic>>> processedMail(int ruleId) =>
+      _all('/processed_mail/', (m) => m, query: 'rule=$ruleId');
+
+  Future<void> deleteProcessedMail(List<int> ids) =>
+      _call(() => _dio.post('/processed_mail/bulk_delete/', data: {'mail_ids': ids}));
 
   /// Eigener Titel aus der Paperless-Konfiguration (null = Standard).
   String? get appTitle => _appTitle;
@@ -357,6 +374,79 @@ class PaperlessClient {
     await _dio.post('/ui_settings/', data: {'settings': settings});
   });
 
+  // -------------------------------------------------------------------------
+  // Anwendungskonfiguration (Admin)
+  // -------------------------------------------------------------------------
+
+  Future<Map<String, dynamic>> appConfig() => _call(() async {
+    final r = await _dio.get('/config/');
+    final d = r.data;
+    final list = d is List ? d : (d is Map ? (d['results'] as List? ?? const []) : const []);
+    if (list.isEmpty) return <String, dynamic>{};
+    return Map<String, dynamic>.from(list.first as Map);
+  });
+
+  Future<void> saveAppConfig(int id, Map<String, dynamic> data) =>
+      _call(() => _dio.patch('/config/$id/', data: data));
+
+  Future<void> uploadAppLogo(int id, String path) => _call(() async {
+    final name = path.split(RegExp(r'[/\\]')).last;
+    await _dio.patch('/config/$id/',
+        data: FormData.fromMap({'app_logo': await MultipartFile.fromFile(path, filename: name)}));
+  });
+
+  /// Liest Titel, Logo und Designfarbe aus den UI-Einstellungen neu.
+  Future<void> refreshUiSettings() => _call(() async {
+    final r = await _dio.get('/ui_settings/');
+    final settings = (r.data as Map)['settings'];
+    final theme = settings is Map ? settings['theme'] : null;
+    final color = theme is Map ? theme['color'] : null;
+    _themeColor = color is String && color.isNotEmpty ? color : null;
+    final logo = settings is Map ? settings['app_logo'] : null;
+    _appLogo = logo is String && logo.isNotEmpty ? logo : null;
+    final title = settings is Map ? settings['app_title'] : null;
+    _appTitle = title is String && title.isNotEmpty ? title : null;
+  });
+
+  // -------------------------------------------------------------------------
+  // Profil (ab Paperless-ngx 2.6)
+  // -------------------------------------------------------------------------
+
+  Future<Map<String, dynamic>> profile() => _call(() async {
+    final r = await _dio.get('/profile/');
+    return Map<String, dynamic>.from(r.data as Map);
+  });
+
+  Future<void> saveProfile(Map<String, dynamic> data) =>
+      _call(() => _dio.patch('/profile/', data: data));
+
+  /// Erzeugt einen neuen API-Token; der alte wird ungültig.
+  Future<String> regenerateToken() => _call(() async {
+    final r = await _dio.post('/profile/generate_auth_token/');
+    final d = r.data;
+    if (d is String) return d.replaceAll('"', '').trim();
+    if (d is Map && d['token'] is String) return d['token'] as String;
+    throw const ApiException(ApiErrorKind.other, 'Kein Token erhalten');
+  });
+
+  /// Neue TOTP-Einrichtung: {url, qr_svg, secret}.
+  Future<Map<String, dynamic>> totpSetup() => _call(() async {
+    final r = await _dio.get('/profile/totp/');
+    return Map<String, dynamic>.from(r.data as Map);
+  });
+
+  /// Aktiviert TOTP. Liefert die Wiederherstellungscodes.
+  Future<List<String>> totpActivate(String secret, String code) => _call(() async {
+    final r = await _dio.post('/profile/totp/', data: {'secret': secret, 'code': code});
+    final d = r.data;
+    if (d is Map && d['success'] == true) {
+      return [for (final c in (d['recovery_codes'] as List? ?? const [])) '$c'];
+    }
+    throw const ApiException(ApiErrorKind.other, 'Code ungültig');
+  });
+
+  Future<void> totpDisable() => _call(() => _dio.delete('/profile/totp/'));
+
   /// Systemzustand (nur Administratoren): Speicher, Datenbank, Index,
   /// Klassifikator, Integritätsprüfung.
   Future<Map<String, dynamic>> systemStatus() => _call(() async {
@@ -381,10 +471,10 @@ class PaperlessClient {
   }
 
   /// Alle Seiten einer Listen-Ressource laden.
-  Future<List<T>> _all<T>(String path, T Function(Map<String, dynamic>) parse) {
+  Future<List<T>> _all<T>(String path, T Function(Map<String, dynamic>) parse, {String? query}) {
     return _call(() async {
       final out = <T>[];
-      String? next = '$path?page_size=1000';
+      String? next = '$path?page_size=1000${query == null ? '' : '&$query'}';
       var guard = 0;
       while (next != null && guard++ < 200) {
         final r = await _dio.get(next);
@@ -861,6 +951,15 @@ class PaperlessClient {
       '$baseUrl/api/documents/$id/preview/${version != null ? '?version=$version' : ''}';
   String webUrl(int id) => '$baseUrl/documents/$id/details';
 
+  /// Vorschau (archivierte PDF bzw. Bild) als Bytes – z. B. zum Drucken.
+  Future<Uint8List> previewBytes(int id) => _call(() async {
+    final r = await _dio.get<List<int>>(
+      '/documents/$id/preview/',
+      options: Options(responseType: ResponseType.bytes),
+    );
+    return Uint8List.fromList(r.data ?? const []);
+  });
+
   /// Datei herunterladen (archivierte PDF oder Original).
   Future<void> download(
     int id,
@@ -1064,6 +1163,20 @@ class PaperlessClient {
             .map(NamedObject.fromJson)
             .toList(),
         storagePaths: list('storage_paths').map(NamedObject.fromJson).toList(),
+        others: [
+          for (final g in const [
+            'saved_views',
+            'custom_fields',
+            'users',
+            'groups',
+            'mail_accounts',
+            'mail_rules',
+            'workflows',
+          ])
+            for (final o in list(g))
+              if (o['id'] is int)
+                (group: g, id: o['id'] as int, name: '${o['name'] ?? o['username'] ?? ''}'),
+        ],
       );
     } on DioException catch (e) {
       if (e.response?.statusCode != 404) throw ApiException.from(e);

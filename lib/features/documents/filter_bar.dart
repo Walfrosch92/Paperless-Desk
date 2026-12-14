@@ -234,10 +234,10 @@ class _AddFilterButton extends ConsumerWidget {
         onTap: () => c.isOpen ? c.close() : c.open(),
         dashed: true,
         child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(Icons.filter_list, size: 15, color: Theme.of(context).colorScheme.primary),
+          Icon(Icons.filter_list, size: 15, color: Theme.of(context).colorScheme.accentText),
           const SizedBox(width: 4),
           Text(s.filter,
-              style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.primary)),
+              style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.accentText)),
         ]),
       ),
       menuChildren: [
@@ -293,13 +293,13 @@ class _ChipShell extends StatelessWidget {
     final surfaces = Surfaces.of(context);
     final scheme = Theme.of(context).colorScheme;
     return Material(
-      color: active ? scheme.primary.withValues(alpha: 0.12) : Colors.transparent,
+      color: active ? scheme.accentText.withValues(alpha: 0.12) : Colors.transparent,
       shape: StadiumBorder(
         side: BorderSide(
             color: active
-                ? scheme.primary.withValues(alpha: 0.45)
+                ? scheme.accentText.withValues(alpha: 0.45)
                 : dashed
-                    ? scheme.primary.withValues(alpha: 0.4)
+                    ? scheme.accentText.withValues(alpha: 0.4)
                     : surfaces.hairline),
       ),
       child: InkWell(
@@ -331,13 +331,13 @@ class _RuleChip extends StatelessWidget {
           constraints: const BoxConstraints(maxWidth: 230),
           child: Text(label,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 12, color: scheme.primary, fontWeight: FontWeight.w500)),
+              style: TextStyle(fontSize: 12, color: scheme.accentText, fontWeight: FontWeight.w500)),
         ),
         const SizedBox(width: 4),
         InkWell(
           customBorder: const CircleBorder(),
           onTap: onRemove,
-          child: Icon(Icons.close, size: 14, color: scheme.primary),
+          child: Icon(Icons.close, size: 14, color: scheme.accentText),
         ),
       ]),
     );

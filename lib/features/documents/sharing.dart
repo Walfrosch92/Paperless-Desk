@@ -127,7 +127,7 @@ class _ShareLinksDialogState extends ConsumerState<_ShareLinksDialog> {
                                         size: 18,
                                         color: l.expired
                                             ? surfaces.muted
-                                            : scheme.primary,
+                                            : scheme.accentText,
                                       ),
                                       const SizedBox(width: 10),
                                       Expanded(
@@ -768,14 +768,14 @@ class _IdPicker extends StatelessWidget {
                         Icon(
                           Icons.add,
                           size: 16,
-                          color: Theme.of(context).colorScheme.primary,
+                          color: Theme.of(context).colorScheme.accentText,
                         ),
                         const SizedBox(width: 4),
                         Text(
                           s.add,
                           style: TextStyle(
                             fontSize: 12.5,
-                            color: Theme.of(context).colorScheme.primary,
+                            color: Theme.of(context).colorScheme.accentText,
                           ),
                         ),
                       ],

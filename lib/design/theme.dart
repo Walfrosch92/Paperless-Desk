@@ -17,7 +17,30 @@ import 'package:material_ui/material_ui.dart';
 //   inspector – Metadaten rechts
 // ---------------------------------------------------------------------------
 
-const kSeed = Color(0xFF2F6B5A);
+/// Standard-Designfarbe: das Grün von Paperless-ngx (auch im App-Logo).
+const kSeed = Color(0xFF17541F);
+
+/// Kontrast zweier Farben (WCAG).
+double _contrast(Color a, Color b) {
+  final la = a.computeLuminance(), lb = b.computeLuminance();
+  return (la > lb ? la + 0.05 : lb + 0.05) / (la > lb ? lb + 0.05 : la + 0.05);
+}
+
+/// Designfarbe für Text und Symbole: im Dark Mode lesbar aufgehellt,
+/// sonst exakt. Flächen (Knöpfe, Zähler) nutzen `primary` direkt.
+extension AccentText on ColorScheme {
+  Color get accentText =>
+      brightness == Brightness.dark ? _readableOn(primary, const Color(0xFF202322), 4.5) : primary;
+}
+
+/// Hellt [c] auf, bis es sich genug von [bg] abhebt (für den Dark Mode).
+Color _readableOn(Color c, Color bg, double min) {
+  var out = c;
+  for (var t = 0.0; t <= 1 && _contrast(out, bg) < min; t += 0.05) {
+    out = Color.lerp(c, Colors.white, t)!;
+  }
+  return out;
+}
 
 /// Höhe der transparenten Titelleiste unter macOS (Ampel-Knöpfe). Darin
 /// liegt nichts Anklickbares – macOS fängt dort Klicks zum Verschieben ab.
@@ -75,19 +98,40 @@ class Surfaces extends ThemeExtension<Surfaces> {
 ThemeData buildTheme(Brightness brightness, {Color? seed}) {
   final dark = brightness == Brightness.dark;
   final accent = seed ?? kSeed;
-  final custom = seed != null && seed != kSeed;
   // Neutrale Flächen leicht in Richtung Designfarbe tönen.
-  Color tint(Color base, double a) => custom ? Color.alphaBlend(accent.withValues(alpha: a), base) : base;
-  final scheme = ColorScheme.fromSeed(
+  Color tint(Color base, double a) => Color.alphaBlend(accent.withValues(alpha: a), base);
+  const darkList = Color(0xFF202322);
+  // Wie die Weboberfläche: Knöpfe und Hervorhebungen in genau der Designfarbe.
+  // Im Dark Mode wird sie nur so weit aufgehellt, dass sie lesbar bleibt.
+  // Flächen (Knöpfe, Zähler, Häkchen) exakt in der Designfarbe;
+  // Text in der Designfarbe (Links, Reiter) im Dark Mode lesbar aufgehellt.
+  final primary = accent;
+  final accentText = dark ? _readableOn(accent, darkList, 4.5) : accent;
+  final onPrimary = primary.computeLuminance() > 0.45 ? Colors.black : Colors.white;
+  final base0 = ColorScheme.fromSeed(
     seedColor: accent,
     brightness: brightness,
-    dynamicSchemeVariant: DynamicSchemeVariant.tonalSpot,
+    dynamicSchemeVariant: DynamicSchemeVariant.fidelity,
+  );
+  final container = dark
+      ? Color.alphaBlend(accent.withValues(alpha: 0.38), darkList)
+      : Color.alphaBlend(accent.withValues(alpha: 0.16), Colors.white);
+  final onContainer = dark
+      ? Color.lerp(accentText, Colors.white, 0.6)!
+      : Color.lerp(accent, Colors.black, 0.35)!;
+  final scheme = base0.copyWith(
+    primary: primary,
+    onPrimary: onPrimary,
+    primaryContainer: container,
+    onPrimaryContainer: onContainer,
+    secondaryContainer: container,
+    onSecondaryContainer: onContainer,
   );
 
   final surfaces = dark
       ? Surfaces(
-          sidebar: tint(const Color(0xFF1B1E1D), 0.03),
-          list: const Color(0xFF202322),
+          sidebar: tint(const Color(0xFF1B1E1D), 0.04),
+          list: darkList,
           canvas: const Color(0xFF151716),
           inspector: const Color(0xFF202322),
           hairline: const Color(0xFF323634),
@@ -101,8 +145,8 @@ ThemeData buildTheme(Brightness brightness, {Color? seed}) {
           canvas: const Color(0xFFE6E9E7),
           inspector: const Color(0xFFFBFCFB),
           hairline: const Color(0xFFDDE1DE),
-          selection: custom ? Color.alphaBlend(accent.withValues(alpha: 0.18), Colors.white) : const Color(0xFFD9ECE4),
-          selectionText: custom ? scheme.onPrimaryContainer : const Color(0xFF16453A),
+          selection: container,
+          selectionText: onContainer,
           muted: const Color(0xFF66706B),
         );
 
@@ -161,9 +205,11 @@ ThemeData buildTheme(Brightness brightness, {Color? seed}) {
     ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
+        foregroundColor: accentText,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       ),
     ),
+    tabBarTheme: TabBarThemeData(labelColor: accentText, indicatorColor: accentText),
     dialogTheme: DialogThemeData(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       backgroundColor: dark ? const Color(0xFF242826) : Colors.white,

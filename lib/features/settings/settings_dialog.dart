@@ -11,6 +11,9 @@ import '../../shared/widgets.dart';
 import '../setup/app_mark.dart';
 import '../shell/update_banner.dart';
 import 'accent_picker.dart';
+import 'desktop_settings.dart';
+import 'profile_dialog.dart';
+import '../../l10n/strings_more.dart';
 import 'shortcut_settings.dart';
 
 Future<void> showSettings(BuildContext context) =>
@@ -151,6 +154,12 @@ class _SettingsDialogState extends ConsumerState<_SettingsDialog> {
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.end,
                         children: [
+                          TextButton.icon(
+                            onPressed: () => showProfileDialog(context),
+                            icon: const Icon(Icons.person_outline, size: 17),
+                            label: Text(s.editProfile),
+                          ),
+                          const SizedBox(width: 8),
                           OutlinedButton(
                             onPressed: () async {
                               final ok = await confirm(
@@ -250,6 +259,7 @@ class _SettingsDialogState extends ConsumerState<_SettingsDialog> {
                       ),
                     ),
                   ]),
+                  section(s.desktopFeatures, [const DesktopSettings()]),
                   section(s.shortcuts, [const ShortcutSettings()]),
                   section(s.about, [
                     Padding(

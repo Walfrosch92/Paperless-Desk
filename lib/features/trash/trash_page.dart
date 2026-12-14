@@ -77,7 +77,7 @@ class _TrashPageState extends ConsumerState<TrashPage> {
         Padding(
           padding: const EdgeInsets.fromLTRB(24, 12, 16, 4),
           child: Row(children: [
-            Icon(Icons.delete_outline, size: 20, color: scheme.primary),
+            Icon(Icons.delete_outline, size: 20, color: scheme.accentText),
             const SizedBox(width: 10),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

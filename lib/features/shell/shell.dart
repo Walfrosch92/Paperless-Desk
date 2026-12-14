@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/platform/desktop.dart';
 import '../../core/platform/incoming_files.dart';
 import '../../core/state/documents.dart';
 import '../../core/state/metadata.dart';
@@ -146,7 +147,10 @@ class _ShellState extends ConsumerState<Shell> {
     final item = ref.watch(sidebarProvider);
 
     return Scaffold(
-      body: WindowDropZone(
+      body: DesktopServices(
+        onQuickSearch: () => showCommandPalette(context),
+        onOpenDocument: (id) => openDocumentInMain(ref, id),
+        child: WindowDropZone(
         child: Focus(
           focusNode: shellFocus,
           autofocus: true,
@@ -199,6 +203,7 @@ class _ShellState extends ConsumerState<Shell> {
           ),
         ),
       ),
+      ),
     );
   }
 }
@@ -231,7 +236,7 @@ class _SplitterState extends State<_Splitter> {
             child: Container(
               width: _hover ? 3 : 1,
               color: _hover
-                  ? Theme.of(context).colorScheme.primary
+                  ? Theme.of(context).colorScheme.accentText
                   : surfaces.hairline,
             ),
           ),

@@ -279,12 +279,12 @@ class ToolButton extends StatelessWidget {
       child: IconButton(
         onPressed: onPressed,
         icon: Icon(icon, size: 19),
-        color: color ?? (active ? scheme.primary : null),
+        color: color ?? (active ? scheme.accentText : null),
         style: IconButton.styleFrom(
           minimumSize: const Size(32, 32),
           padding: const EdgeInsets.all(6),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-          backgroundColor: active ? scheme.primary.withValues(alpha: 0.12) : null,
+          backgroundColor: active ? scheme.accentText.withValues(alpha: 0.12) : null,
         ),
       ),
     );

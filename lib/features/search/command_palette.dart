@@ -4,6 +4,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../l10n/strings_more.dart';
+
 import '../../core/api/models.dart';
 import '../../core/state/chat.dart';
 import '../../core/state/documents.dart';
@@ -237,6 +239,28 @@ class _PaletteState extends ConsumerState<_Palette> {
           group: s.storagePaths,
           run: (_, ref) => go(ref, FilterItem(FilterKind.storagePath, o.id)),
         ),
+      for (final o in r.others)
+        _Hit(
+          icon: switch (o.group) {
+            'saved_views' => Icons.bookmark_border,
+            'custom_fields' => Icons.dashboard_customize_outlined,
+            'users' => Icons.person_outline,
+            'groups' => Icons.group_outlined,
+            'mail_accounts' => Icons.alternate_email,
+            'mail_rules' => Icons.rule,
+            _ => Icons.account_tree_outlined,
+          },
+          label: o.name,
+          group: s.gsGroup(o.group),
+          run: (_, ref) => go(
+            ref,
+            switch (o.group) {
+              'saved_views' => FilterItem(FilterKind.view, o.id),
+              'custom_fields' => const ManageItem(),
+              _ => const AdminItem(),
+            },
+          ),
+        ),
       ...commands,
     ];
   }
@@ -392,7 +416,7 @@ class _PaletteState extends ConsumerState<_Palette> {
                               height: 16,
                               child: CircularProgressIndicator(
                                 strokeWidth: 2,
-                                color: scheme.primary,
+                                color: scheme.accentText,
                               ),
                             ),
                           )

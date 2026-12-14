@@ -76,7 +76,7 @@ class _Versions extends ConsumerWidget {
               Icon(
                 v == versions.first ? Icons.radio_button_checked : Icons.history,
                 size: 16,
-                color: v == versions.first ? scheme.primary : surfaces.muted,
+                color: v == versions.first ? scheme.accentText : surfaces.muted,
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -94,7 +94,7 @@ class _Versions extends ConsumerWidget {
                     if (v == versions.first) ...[
                       const SizedBox(width: 6),
                       Text(s.currentVersion,
-                          style: TextStyle(fontSize: 11, color: scheme.primary, fontWeight: FontWeight.w600)),
+                          style: TextStyle(fontSize: 11, color: scheme.accentText, fontWeight: FontWeight.w600)),
                     ],
                   ]),
                   Text(formatDateTime(context, v.added),
@@ -288,7 +288,7 @@ class _History extends ConsumerWidget {
                         _ => Icons.edit_outlined,
                       },
                       size: 15,
-                      color: scheme.primary,
+                      color: scheme.accentText,
                     ),
                   ),
                   const SizedBox(width: 8),

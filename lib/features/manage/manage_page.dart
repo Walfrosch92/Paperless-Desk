@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'custom_fields_list.dart';
+
 import '../../core/api/models.dart';
 import '../../core/state/documents.dart';
 import '../../core/state/metadata.dart';
@@ -21,13 +23,13 @@ class ManagePage extends ConsumerWidget {
     return ColoredBox(
       color: surfaces.list,
       child: DefaultTabController(
-        length: 5,
+        length: 6,
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           SizedBox(height: kTitlebarInset),
           Padding(
             padding: const EdgeInsets.fromLTRB(24, 12, 16, 4),
             child: Row(children: [
-              Icon(Icons.tune, size: 20, color: Theme.of(context).colorScheme.primary),
+              Icon(Icons.tune, size: 20, color: Theme.of(context).colorScheme.accentText),
               const SizedBox(width: 10),
               Text(s.manage, style: Theme.of(context).textTheme.titleMedium),
             ]),
@@ -45,6 +47,7 @@ class ManagePage extends ConsumerWidget {
               Tab(height: 40, text: s.documentTypes),
               Tab(height: 40, text: s.storagePaths),
               Tab(height: 40, text: s.savedViews),
+              Tab(height: 40, text: s.customFields),
             ],
           ),
           const Expanded(
@@ -54,6 +57,7 @@ class ManagePage extends ConsumerWidget {
               _ObjectList(ObjectKind.documentType),
               _ObjectList(ObjectKind.storagePath),
               _ViewList(),
+              CustomFieldsList(),
             ]),
           ),
         ]),
@@ -219,7 +223,7 @@ class _ObjectListState extends ConsumerState<_ObjectList> {
                 ),
                 if (o.inbox) ...[
                   const SizedBox(width: 8),
-                  Icon(Icons.inbox_outlined, size: 15, color: scheme.primary),
+                  Icon(Icons.inbox_outlined, size: 15, color: scheme.accentText),
                 ],
               ]),
               if (sub.isNotEmpty)

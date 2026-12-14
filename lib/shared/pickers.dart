@@ -222,9 +222,9 @@ class _SearchPickerState extends State<_SearchPicker> {
                             width: 14,
                             height: 14,
                             child: CircularProgressIndicator(strokeWidth: 2))
-                        : Icon(Icons.add, size: 18, color: scheme.primary),
+                        : Icon(Icons.add, size: 18, color: scheme.accentText),
                     label: s.createNamed(_search.text.trim()),
-                    labelColor: scheme.primary,
+                    labelColor: scheme.accentText,
                   );
                 }
                 final e = items[i];
@@ -234,9 +234,9 @@ class _SearchPickerState extends State<_SearchPicker> {
                   onTap: () => _toggle(e.id),
                   leading: widget.multi
                       ? Icon(on ? Icons.check_box : Icons.check_box_outline_blank,
-                          size: 18, color: on ? scheme.primary : surfaces.muted)
+                          size: 18, color: on ? scheme.accentText : surfaces.muted)
                       : (on
-                          ? Icon(Icons.check, size: 18, color: scheme.primary)
+                          ? Icon(Icons.check, size: 18, color: scheme.accentText)
                           : const SizedBox(width: 18)),
                   dot: e.color,
                   label: e.name,

@@ -9,6 +9,7 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:paperless_desk/core/state/documents.dart' show selectionProvider;
 import 'package:paperless_desk/core/state/session.dart';
 import 'package:paperless_desk/core/state/upload_queue.dart';
 import 'package:paperless_desk/core/storage/config_store.dart';
@@ -177,7 +178,18 @@ void main() {
     container.read(uploadQueueProvider.notifier).add([f.path, dup.path]);
     await settle(tester, 1200);
     await snap(tester, '10_uploading');
-    await settle(tester, 9000);
+    // Nach der Verarbeitung wird die Bearbeitung angeboten
+    for (var i = 0; i < 40 && find.textContaining('fertig verarbeitet').evaluate().isEmpty; i++) {
+      await settle(tester, 250);
+    }
+    await settle(tester, 800); // Snackbar fertig eingeblendet
+    expect(find.textContaining('fertig verarbeitet'), findsOneWidget);
+    await snap(tester, '46_upload_ready');
+    final newId = container.read(uploadQueueProvider).first.documentId;
+    await tester.tap(find.descendant(of: find.byType(SnackBarAction), matching: find.text('Bearbeiten')));
+    await settle(tester, 2500);
+    expect(container.read(selectionProvider).ids, {newId});
+    await settle(tester, 4000);
     final q = container.read(uploadQueueProvider);
     expect(q.first.phase, UploadPhase.done);
     expect(q.last.phase, UploadPhase.failed);
@@ -386,6 +398,21 @@ void main() {
     await settle(tester, 1500);
     expect(find.text('Rechnungen per Mail'), findsOneWidget);
     await snap(tester, '33_admin_mail');
+    // OAuth-Konto verbinden (Server bietet Gmail an)
+    expect(find.text('Gmail verbinden'), findsOneWidget);
+    // Verarbeitete E-Mails einer Regel
+    await tester.tap(find.byTooltip('Verarbeitete E-Mails').first);
+    await settle(tester, 1500);
+    expect(find.text('Ihre Rechnung Dezember'), findsOneWidget);
+    expect(find.textContaining('Unsupported mime type'), findsOneWidget);
+    await tester.tap(find.text('Vertragsunterlagen'));
+    await settle(tester, 400);
+    await snap(tester, '47_processed_mail');
+    await tester.tap(find.text('Ausgewählte löschen'));
+    await settle(tester, 1500);
+    expect(find.text('Vertragsunterlagen'), findsNothing);
+    await tester.tap(find.widgetWithText(FilledButton, 'Schließen'));
+    await settle(tester, 600);
     await tester.tap(find.text('Benutzer & Gruppen'));
     await settle(tester, 1500);
     expect(find.text('Anna Muster (anna)'), findsOneWidget);
@@ -414,6 +441,27 @@ void main() {
     await tester.tap(find.byTooltip('Jetzt ausführen').last);
     await settle(tester, 1200);
     expect(find.textContaining('Aufgabe gestartet'), findsOneWidget);
+    // Anwendungskonfiguration
+    await tester.tap(find.text('Konfiguration'));
+    await settle(tester, 2000);
+    expect(find.text('OCR-Einstellungen'), findsOneWidget);
+    await snap(tester, '48_app_config');
+    // Zusatzfelder verwalten
+    await tester.tap(find.text('Verwaltung').first);
+    await settle(tester, 1500);
+    await tester.tap(find.text('Zusatzfelder'));
+    await settle(tester, 1500);
+    expect(find.text('Betrag'), findsWidgets);
+    await tester.tap(find.text('Neues Zusatzfeld'));
+    await settle(tester, 800);
+    await tester.enterText(
+        find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextField)).first, 'Vertragsnummer');
+    await settle(tester, 400);
+    await snap(tester, '49_custom_field');
+    await tester.tap(find.widgetWithText(FilledButton, 'Speichern'));
+    await settle(tester, 1500);
+    expect(find.text('Vertragsnummer'), findsOneWidget);
+    await snap(tester, '50_custom_fields');
     // Schmale Seitenleiste
     await tester.tap(find.byTooltip('Seitenleiste verkleinern'));
     await settle(tester, 1200);
@@ -431,6 +479,22 @@ void main() {
     await withMod(tester, LogicalKeyboardKey.comma);
     await settle(tester, 1000);
     await snap(tester, '13_settings');
+    // Desktop-Funktionen
+    await tester.scrollUntilVisible(find.text('Ordner überwachen'), 200,
+        scrollable: find.descendant(of: find.byType(Dialog), matching: find.byType(Scrollable)).first);
+    await settle(tester, 400);
+    expect(find.text('Ordner überwachen'), findsOneWidget);
+    await snap(tester, '51_desktop_settings');
+    // Eigenes Profil
+    await tester.scrollUntilVisible(find.text('Profil bearbeiten …'), -200,
+        scrollable: find.descendant(of: find.byType(Dialog), matching: find.byType(Scrollable)).first);
+    await settle(tester, 300);
+    await tester.tap(find.text('Profil bearbeiten …'));
+    await settle(tester, 1500);
+    expect(find.text('michael@example.org'), findsOneWidget);
+    await snap(tester, '52_profile');
+    await tester.tap(find.widgetWithText(FilledButton, 'Speichern'));
+    await settle(tester, 1500);
     // Designfarbe wie Weboberfläche (Mock: Blau), Logo-Schalter sichtbar
     await tester.ensureVisible(find.text('Wie Weboberfläche'));
     await settle(tester, 300);

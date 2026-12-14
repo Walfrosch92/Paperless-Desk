@@ -60,7 +60,7 @@ class UploadStatusTile extends ConsumerWidget {
                         value: uploading?.progress,
                         backgroundColor: surfaces.hairline)
                     : Icon(failed > 0 ? Icons.error_outline : Icons.check_circle_outline,
-                        size: 20, color: failed > 0 ? scheme.error : scheme.primary),
+                        size: 20, color: failed > 0 ? scheme.error : scheme.accentText),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -103,10 +103,10 @@ class _UploadList extends ConsumerWidget {
                     UploadPhase.waiting => (Icons.schedule, surfaces.muted, s.waiting),
                     UploadPhase.uploading => (
                         Icons.upload,
-                        scheme.primary,
+                        scheme.accentText,
                         '${s.uploading} ${(it.progress * 100).round()} %'
                       ),
-                    UploadPhase.processing => (Icons.hourglass_top, scheme.primary, s.processing),
+                    UploadPhase.processing => (Icons.hourglass_top, scheme.accentText, s.processing),
                     UploadPhase.done => (Icons.check_circle, const Color(0xFF3FA66B), s.finished),
                     UploadPhase.failed => (
                         Icons.error,
@@ -169,10 +169,48 @@ class WindowDropZone extends ConsumerStatefulWidget {
 class _WindowDropZoneState extends ConsumerState<WindowDropZone> {
   bool _over = false;
 
+  /// Fertig verarbeitete Uploads: Bearbeitung gleich anbieten.
+  void _offerEdit(List<UploadItem>? before, List<UploadItem> now) {
+    final wasDone = {
+      for (final i in before ?? const <UploadItem>[])
+        if (i.phase == UploadPhase.done) i.id,
+    };
+    final fresh = [
+      for (final i in now)
+        if (i.phase == UploadPhase.done && i.documentId != null && !wasDone.contains(i.id)) i,
+    ];
+    if (fresh.isEmpty) return;
+    final s = context.s;
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.hideCurrentSnackBar();
+    final it = fresh.last;
+    final name = it.meta.title?.trim().isNotEmpty == true
+        ? it.meta.title!.trim()
+        : it.path.split(RegExp(r'[/\\]')).last;
+    messenger.showSnackBar(SnackBar(
+      duration: const Duration(seconds: 10),
+      behavior: SnackBarBehavior.floating,
+      width: 460,
+      content: Text(fresh.length == 1 ? s.uploadReady(name) : s.uploadsReady(fresh.length)),
+      action: SnackBarAction(
+        label: fresh.length == 1 ? s.editNow : s.show,
+        onPressed: () {
+          if (fresh.length == 1) {
+            ref.read(sidebarProvider.notifier).select(const AllItem());
+            ref.read(selectionProvider.notifier).only(it.documentId!);
+          } else {
+            ref.read(sidebarProvider.notifier).select(const InboxItem());
+          }
+        },
+      ),
+    ));
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = context.s;
     final scheme = Theme.of(context).colorScheme;
+    ref.listen(uploadQueueProvider, _offerEdit);
     return DropTarget(
       onDragEntered: (_) => setState(() => _over = true),
       onDragExited: (_) => setState(() => _over = false),
@@ -195,16 +233,16 @@ class _WindowDropZoneState extends ConsumerState<WindowDropZone> {
                 color: scheme.surface.withValues(alpha: 0.82),
                 padding: const EdgeInsets.all(28),
                 child: CustomPaint(
-                  painter: _DashedBorder(scheme.primary),
+                  painter: _DashedBorder(scheme.accentText),
                   child: Center(
                     child: Column(mainAxisSize: MainAxisSize.min, children: [
-                      Icon(Icons.file_download_outlined, size: 56, color: scheme.primary),
+                      Icon(Icons.file_download_outlined, size: 56, color: scheme.accentText),
                       const SizedBox(height: 12),
                       Text(s.dropToUpload,
                           style: Theme.of(context)
                               .textTheme
                               .titleLarge
-                              ?.copyWith(color: scheme.primary)),
+                              ?.copyWith(color: scheme.accentText)),
                       const SizedBox(height: 6),
                       Text(s.dropAltHint(isMac ? '⌥' : 'Alt'),
                           style: TextStyle(color: Surfaces.of(context).muted)),

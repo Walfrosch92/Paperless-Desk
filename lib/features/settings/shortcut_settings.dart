@@ -210,7 +210,7 @@ class _RecordDialogState extends State<_RecordDialog> {
                   borderRadius: BorderRadius.circular(kRadius),
                   border: Border.all(
                     color: _combo != null
-                        ? Theme.of(context).colorScheme.primary
+                        ? Theme.of(context).colorScheme.accentText
                         : surfaces.hairline,
                   ),
                 ),
