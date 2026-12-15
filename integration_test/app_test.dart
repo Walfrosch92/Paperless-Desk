@@ -85,7 +85,7 @@ void main() {
     await tester.tap(find.text('Kennwort'));
     await settle(tester, 300);
     final f2 = find.byType(TextField);
-    await tester.enterText(f2.at(1), 'michael');
+    await tester.enterText(f2.at(1), 'demo');
     await tester.enterText(f2.at(2), 'geheim');
     await tester.tap(find.text('Verbinden'));
     await settle(tester, 3500);
@@ -486,7 +486,7 @@ void main() {
     // Eigenes Profil (Seite „Verbindung“)
     await tester.tap(find.text('Profil bearbeiten …'));
     await settle(tester, 1500);
-    expect(find.text('michael@example.org'), findsOneWidget);
+    expect(find.text('demo@example.org'), findsOneWidget);
     await snap(tester, '52_profile');
     await tester.tap(find.widgetWithText(FilledButton, 'Speichern'));
     await settle(tester, 1500);

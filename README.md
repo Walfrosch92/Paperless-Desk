@@ -18,6 +18,20 @@ Nachfolger des / Successor of [PaperlessUploader](https://github.com/Walfrosch92
 
 ---
 
+## 📸 Screenshots
+
+<p align="center"><img src="docs/screenshots/detail.png" width="860" alt="Posteingang mit Dokument / Inbox with document"></p>
+
+| Startseite / Dashboard | Archiv fragen / Ask your archive |
+|---|---|
+| <img src="docs/screenshots/dashboard.png" alt="Startseite / Dashboard"> | <img src="docs/screenshots/chat.png" alt="Archiv fragen / Ask your archive"> |
+
+<p align="center"><img src="docs/screenshots/dark.png" width="860" alt="Dunkles Design / Dark mode"></p>
+
+<sub>Beispieldaten / Sample data</sub>
+
+---
+
 ## ⬇️ Download
 
 **Immer die neueste Version unter [Releases](https://github.com/Walfrosch92/Paperless-Desk/releases/latest)**

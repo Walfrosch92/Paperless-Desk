@@ -2,7 +2,7 @@
 
 Vorher einmal: python3 make_samples.py
 Start:         python3 server.py 8765
-Anmeldung:     Token „testtoken“ oder Benutzer „michael“ / Passwort „geheim“.
+Anmeldung:     Token „testtoken“ oder Benutzer „demo“ / Passwort „geheim“.
 Dateien mit „duplicate“ im Namen schlagen bei der Verarbeitung fehl.
 """
 import io, json, os, re, sys, threading, time, uuid, zipfile
@@ -52,7 +52,7 @@ for i, (b, m) in enumerate(zip(base, meta), 1):
         "file": "%d" % i,
     })
 notes = {1: [{"id": 1, "note": "Per Lastschrift bezahlt.", "created": "2026-12-05T08:00:00+01:00",
-              "user": {"id": 1, "username": "michael", "first_name": "", "last_name": ""}}]}
+              "user": {"id": 1, "username": "demo", "first_name": "", "last_name": ""}}]}
 documents[0]["notes"] = notes[1]
 tasks = {}
 task_list = [
@@ -74,7 +74,7 @@ logs = {"paperless": [
     "[2026-12-14 08:12:03,790] [ERROR] [paperless.tasks] ConsumerError: duplicate",
 ], "mail": ["[2026-12-14 07:00:00,000] [DEBUG] [paperless_mail] Checking mail accounts"],
    "celery": ["[2026-12-14 08:10:00,000] [INFO] Task documents.tasks.consume_file received"]}
-users = [{"id": 1, "username": "michael", "first_name": "Michael", "last_name": ""},
+users = [{"id": 1, "username": "demo", "first_name": "Demo", "last_name": ""},
          {"id": 2, "username": "anna", "first_name": "Anna", "last_name": "Muster", "groups": [1],
           "user_permissions": ["add_document", "change_document"],
           "inherited_permissions": ["documents.view_document", "documents.view_tag", "documents.view_correspondent"]}]
@@ -101,7 +101,7 @@ next_id = [100]
 trash = []
 COLLECTIONS = {"tags": tags, "correspondents": correspondents, "document_types": doc_types,
                "storage_paths": storage_paths, "saved_views": saved_views, "custom_fields": custom_fields}
-PROFILE = {"email": "michael@example.org", "first_name": "Michael", "last_name": "Muster",
+PROFILE = {"email": "demo@example.org", "first_name": "Demo", "last_name": "Muster",
            "auth_token": TOKEN, "social_accounts": [], "has_usable_password": True, "is_mfa_enabled": False}
 APP_CONFIG = [{"id": 1, "output_type": None, "pages": None, "language": "deu+eng", "mode": None,
                "skip_archive_file": None, "image_dpi": None, "unpaper_clean": None, "deskew": None,
@@ -120,7 +120,7 @@ history = {1: [
     {"id": 2, "timestamp": "2026-12-07T09:00:00+01:00", "action": "update",
      "changes": {"title": ["Stromrechnung", "Stromrechnung Dezember 2026 (bezahlt)"],
                  "tags": {"type": "m2m", "operation": "add", "objects": ["Rechnung"]}},
-     "actor": {"id": 1, "username": "michael"}},
+     "actor": {"id": 1, "username": "demo"}},
     {"id": 1, "timestamp": "2026-12-06T10:01:00+01:00", "action": "create",
      "changes": {"title": [None, "Stromrechnung"]}, "actor": None}]}
 
@@ -205,7 +205,7 @@ class H(BaseHTTPRequestHandler):
         if not self._auth():
             return
         if p == "/api/ui_settings/":
-            return self._send(200, {"user": {"id": 1, "username": "michael", "is_superuser": True},
+            return self._send(200, {"user": {"id": 1, "username": "demo", "is_superuser": True},
                                     "settings": {**UI_SETTINGS, "ai_enabled": AI_ENABLED,
                                                  "gmail_oauth_url": "https://accounts.google.com/o/oauth2/auth?mock=1"}, "permissions": []})
         if p == "/api/status/":
@@ -363,7 +363,7 @@ class H(BaseHTTPRequestHandler):
         if p == "/api/profile/":
             return self._send(200, PROFILE)
         if p == "/api/profile/totp/":
-            return self._send(200, {"url": "otpauth://totp/Paperless:michael?secret=ABCDEFGHIJKLMNOP",
+            return self._send(200, {"url": "otpauth://totp/Paperless:demo?secret=ABCDEFGHIJKLMNOP",
                                     "qr_svg": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 21 21"><rect width="21" height="21" fill="#fff"/><rect x="1" y="1" width="7" height="7"/><rect x="13" y="1" width="7" height="7"/><rect x="1" y="13" width="7" height="7"/></svg>',
                                     "secret": "ABCDEFGHIJKLMNOP"})
         if p == "/api/config/":
@@ -396,7 +396,7 @@ class H(BaseHTTPRequestHandler):
             return self._send(200, {"success": True})
         if p == "/api/token/":
             b = self._json()
-            if b.get("username") == "michael" and b.get("password") == "geheim":
+            if b.get("username") == "demo" and b.get("password") == "geheim":
                 return self._send(200, {"token": TOKEN})
             return self._send(400, {"non_field_errors": ["Unable to log in."]})
         if not self._auth():
@@ -519,7 +519,7 @@ class H(BaseHTTPRequestHandler):
         if m:
             i = int(m.group(1))
             notes.setdefault(i, []).append({"id": int(time.time()), "note": self._json()["note"],
-                                            "created": "2026-12-14T12:00:00+01:00", "user": {"id": 1, "username": "michael"}})
+                                            "created": "2026-12-14T12:00:00+01:00", "user": {"id": 1, "username": "demo"}})
             return self._send(200, notes[i])
         m = re.match(r"^/api/(tags|correspondents|document_types|storage_paths|saved_views|custom_fields)/$", p)
         if m:
