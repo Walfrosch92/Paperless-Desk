@@ -19,6 +19,9 @@ import 'unsaved_changes.dart';
 /// Speichern per ⌘/Strg+S – die Detailansicht ruft das auf.
 final saveMetadataIntent = ValueNotifier<int>(0);
 
+/// Beste Vorschläge auf einmal übernehmen (Posteingang-Modus).
+final applySuggestionsIntent = ValueNotifier<int>(0);
+
 /// Metadaten bearbeiten: Titel, Datum, Korrespondent, Typ, Speicherpfad,
 /// Tags, ASN und benutzerdefinierte Felder. Vorschläge von Paperless
 /// erscheinen oben und lassen sich mit einem Klick übernehmen.
@@ -56,6 +59,7 @@ class _MetadataEditorState extends ConsumerState<MetadataEditor>
     _asn = TextEditingController();
     _load(widget.doc);
     saveMetadataIntent.addListener(_onSaveIntent);
+    applySuggestionsIntent.addListener(_applyBest);
     UnsavedChanges.instance.add(_pending);
   }
 
@@ -79,10 +83,28 @@ class _MetadataEditorState extends ConsumerState<MetadataEditor>
   @override
   void dispose() {
     saveMetadataIntent.removeListener(_onSaveIntent);
+    applySuggestionsIntent.removeListener(_applyBest);
     UnsavedChanges.instance.remove(_pending);
     _title.dispose();
     _asn.dispose();
     super.dispose();
+  }
+
+  /// Leere Felder mit dem jeweils ersten Vorschlag füllen, Tags ergänzen.
+  void _applyBest() {
+    if (!mounted) return;
+    final sg = ref.read(suggestionsProvider(widget.doc.id)).value;
+    if (sg == null) return;
+    final meta = ref.read(metaProvider);
+    setState(() {
+      _correspondent ??= sg.correspondents.where((id) => meta.correspondents[id] != null).firstOrNull;
+      _documentType ??= sg.documentTypes.where((id) => meta.documentTypes[id] != null).firstOrNull;
+      _storagePath ??= sg.storagePaths.where((id) => meta.storagePaths[id] != null).firstOrNull;
+      for (final id in sg.tags) {
+        final t = meta.tags[id];
+        if (t != null && !t.isInbox && !_tags.contains(id)) _tags.add(id);
+      }
+    });
   }
 
   void _onSaveIntent() {

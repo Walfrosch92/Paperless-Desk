@@ -438,12 +438,19 @@ class _EmailDialogState extends ConsumerState<_EmailDialog> {
 // Berechtigungen
 // ---------------------------------------------------------------------------
 
-Future<void> showPermissionsDialog(BuildContext context, List<int> ids) =>
-    showDialog(context: context, builder: (_) => _PermissionsDialog(ids));
+/// Berechtigungen für Dokumente – oder mit [onSave]/[subtitle] für beliebige
+/// Objekte (z. B. mehrere Tags in der Verwaltung).
+Future<void> showPermissionsDialog(BuildContext context, List<int> ids,
+        {Future<void> Function(DocPermissions)? onSave, String? subtitle}) =>
+    showDialog(
+        context: context,
+        builder: (_) => _PermissionsDialog(ids, onSave: onSave, subtitle: subtitle));
 
 class _PermissionsDialog extends ConsumerStatefulWidget {
   final List<int> ids;
-  const _PermissionsDialog(this.ids);
+  final Future<void> Function(DocPermissions)? onSave;
+  final String? subtitle;
+  const _PermissionsDialog(this.ids, {this.onSave, this.subtitle});
   @override
   ConsumerState<_PermissionsDialog> createState() => _PermissionsDialogState();
 }
@@ -453,7 +460,8 @@ class _PermissionsDialogState extends ConsumerState<_PermissionsDialog> {
   bool _busy = false;
   String? _error;
 
-  bool get _single => widget.ids.length == 1;
+  /// Einzelnes Dokument: aktuelle Berechtigungen laden; sonst neu setzen.
+  bool get _single => widget.ids.length == 1 && widget.onSave == null;
 
   @override
   void initState() {
@@ -469,10 +477,14 @@ class _PermissionsDialogState extends ConsumerState<_PermissionsDialog> {
       _error = null;
     });
     try {
-      await ref.read(clientProvider).setPermissions(widget.ids, _p!);
-      for (final id in widget.ids) {
-        ref.invalidate(permissionsProvider(id));
-        ref.invalidate(documentProvider(id));
+      if (widget.onSave != null) {
+        await widget.onSave!(_p!);
+      } else {
+        await ref.read(clientProvider).setPermissions(widget.ids, _p!);
+        for (final id in widget.ids) {
+          ref.invalidate(permissionsProvider(id));
+          ref.invalidate(documentProvider(id));
+        }
       }
       if (!mounted) return;
       final messenger = ScaffoldMessenger.of(context);
@@ -595,7 +607,7 @@ class _PermissionsDialogState extends ConsumerState<_PermissionsDialog> {
         children: [
           Text(s.permissionsTitle),
           Text(
-            s.permissionsFor(widget.ids.length),
+            widget.subtitle ?? s.permissionsFor(widget.ids.length),
             style: TextStyle(
               fontSize: 13,
               color: surfaces.muted,

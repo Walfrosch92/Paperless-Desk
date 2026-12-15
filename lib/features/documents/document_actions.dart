@@ -16,6 +16,13 @@ import 'page_editor.dart';
 
 /// Aktionen auf Dokumenten – gemeinsam für Detailansicht, Mehrfachauswahl
 /// und Tastaturkürzel.
+/// Welche Tags/Korrespondenten … die ausgewählten Dokumente schon haben.
+final selectionDataProvider = FutureProvider.autoDispose.family<Map<String, Map<int, int>>, String>(
+  (ref, key) => ref
+      .watch(clientProvider)
+      .selectionData([for (final p in key.split(',')) int.parse(p)]),
+);
+
 class DocumentActions {
   final BuildContext context;
   final WidgetRef ref;
@@ -106,6 +113,7 @@ class DocumentActions {
     try {
       await ref.read(clientProvider).bulkEdit(ids, method, params);
       _afterBulk(ids.toSet());
+      ref.invalidate(selectionDataProvider);
       if (context.mounted) showMessage(context, s.bulkDone(ids.length));
     } catch (e) {
       if (context.mounted) showMessage(context, errorText(s, e), error: true);

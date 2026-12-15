@@ -225,6 +225,40 @@ extension MoreStrings on S {
   String get quickSearchHint => _t(
       'Holt Paperless Desk aus jedem Programm nach vorne und öffnet die Suche.',
       'Brings Paperless Desk to the front from any app and opens search.');
+  // Massenbearbeitung in der Verwaltung
+  String get selectAll => _t('Alle auswählen', 'Select all');
+  String get clearSelection => _t('Auswahl aufheben', 'Clear selection');
+  String deleteObjectsTitle(int n) => _t('$n Einträge löschen?', 'Delete $n items?');
+  String deleteObjectsMessage(int docs) => _t(
+      docs == 0
+          ? 'Sie sind keinem Dokument zugeordnet.'
+          : 'Sie werden von $docs Dokumentzuordnungen entfernt. Die Dokumente selbst bleiben erhalten.',
+      docs == 0
+          ? 'They are not assigned to any document.'
+          : 'They will be removed from $docs document assignments. The documents themselves are kept.');
+  String nItems(int n) => _t('$n Einträge', '$n items');
+  String get deletedN => _t('Gelöscht.', 'Deleted.');
+  String nOfM(int n, int m) => _t('$n von $m', '$n of $m');
+  String matchOf(int i, int n) => _t('Treffer $i von $n', 'Match $i of $n');
+  String get previousMatch => _t('Vorheriger Treffer', 'Previous match');
+  String get nextMatch => _t('Nächster Treffer', 'Next match');
+  // Posteingang-Modus
+  String get inboxMode => _t('Posteingang abarbeiten', 'Process inbox');
+  String get inboxModeEmpty => _t('Posteingang ist leer', 'Inbox is empty');
+  String inboxModeDoneN(int n) => _t('$n erledigt – gut gemacht!', '$n done – well done!');
+  String get skip => _t('Überspringen', 'Skip');
+  String get back => _t('Zurück', 'Back');
+  String get applySuggestions => _t('Vorschläge übernehmen', 'Apply suggestions');
+  String get doneAndNext => _t('Erledigt & weiter', 'Done & next');
+  // Speicherpfad testen
+  String get testPath => _t('Pfad testen', 'Test path');
+  String get testPathDocument => _t('Beispieldokument', 'Sample document');
+  String get testPathResult => _t('Ergebnis', 'Result');
+  String get testPathInvalid => _t('Ungültiger Pfad – bitte Platzhalter prüfen.', 'Invalid path – please check the placeholders.');
+  String get testPathNoDocs => _t('Keine Dokumente zum Testen vorhanden.', 'No documents to test with.');
+  // Server-Update
+  String paperlessUpdate(String v) => _t(
+      'Paperless-ngx $v ist verfügbar.', 'Paperless-ngx $v is available.');
   String get quickSearchTaken => _t(
       'Dieses Kürzel ist schon von einem anderen Programm belegt.',
       'This shortcut is already used by another app.');

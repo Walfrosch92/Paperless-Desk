@@ -702,6 +702,68 @@ class PaperlessClient {
         }
       });
 
+  /// Mehrere Tags/Korrespondenten/Typen/Speicherpfade auf einmal
+  /// löschen oder mit Berechtigungen versehen (wie die Weboberfläche).
+  Future<void> bulkEditObjects(
+    String objectType,
+    List<int> ids,
+    String operation, {
+    DocPermissions? permissions,
+  }) => _call(
+    () => _dio.post(
+      '/bulk_edit_objects/',
+      data: {
+        'objects': ids,
+        'object_type': objectType,
+        'operation': operation,
+        if (permissions != null) ...{
+          'owner': permissions.owner,
+          'permissions': permissions.toSetPermissions(),
+          'merge': false,
+        },
+      },
+    ),
+  );
+
+  /// Vorschau eines Speicherpfads für ein Beispieldokument. null = ungültig.
+  Future<String?> testStoragePath(String path, int documentId) => _call(() async {
+    final r = await _dio.post(
+      '/storage_paths/test/',
+      data: {'path': path, 'document': documentId},
+    );
+    final v = r.data;
+    return v is String ? v : v?.toString();
+  });
+
+  /// Wie viele der ausgewählten Dokumente haben welchen Tag/Korrespondenten …
+  /// Ergebnis: Art ('tags' …) → (Objekt-ID → Anzahl).
+  Future<Map<String, Map<int, int>>> selectionData(List<int> ids) => _call(() async {
+    final r = await _dio.post('/documents/selection_data/', data: {'documents': ids});
+    final j = r.data as Map<String, dynamic>;
+    Map<int, int> part(String key) => {
+      for (final e in (j[key] as List? ?? const []))
+        if ((e as Map)['id'] is int) e['id'] as int: (e['document_count'] as num? ?? 0).toInt(),
+    };
+    return {
+      'tags': part('selected_tags'),
+      'correspondents': part('selected_correspondents'),
+      'document_types': part('selected_document_types'),
+      'storage_paths': part('selected_storage_paths'),
+      'custom_fields': part('selected_custom_fields'),
+    };
+  });
+
+  /// Neue Paperless-Version verfügbar? (version, updateAvailable) oder null.
+  Future<(String, bool)?> remoteVersion() async {
+    try {
+      final r = await _dio.get('/remote_version/');
+      final j = r.data as Map<String, dynamic>;
+      return ('${j['version'] ?? ''}', j['update_available'] == true);
+    } catch (_) {
+      return null;
+    }
+  }
+
   // -------------------------------------------------------------------------
   // Aufgaben und Protokolle
   // -------------------------------------------------------------------------

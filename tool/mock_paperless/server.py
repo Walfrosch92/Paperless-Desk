@@ -208,6 +208,8 @@ class H(BaseHTTPRequestHandler):
             return self._send(200, {"user": {"id": 1, "username": "demo", "is_superuser": True},
                                     "settings": {**UI_SETTINGS, "ai_enabled": AI_ENABLED,
                                                  "gmail_oauth_url": "https://accounts.google.com/o/oauth2/auth?mock=1"}, "permissions": []})
+        if p == "/api/remote_version/":
+            return self._send(200, {"version": "2.99.0", "update_available": True})
         if p == "/api/status/":
             return self._send(200, {
                 "pngx_version": "2.20.0", "server_os": "Linux-6.8-x86_64", "install_type": "docker",
@@ -409,6 +411,39 @@ class H(BaseHTTPRequestHandler):
                 PROFILE["is_mfa_enabled"] = True
                 return self._send(200, {"success": True, "recovery_codes": ["aaaa-1111", "bbbb-2222"]})
             return self._send(400, {"detail": "Invalid code"})
+        if p == "/api/bulk_edit_objects/":
+            b = self._json(); LOG.append("  bulk_edit_objects " + json.dumps(b))
+            coll = COLLECTIONS.get(b.get("object_type"))
+            if coll is None:
+                return self._send(400, {"object_type": ["invalid"]})
+            if b.get("operation") == "delete":
+                coll[:] = [x for x in coll if x["id"] not in b.get("objects", [])]
+            return self._send(200, {"result": "OK"})
+        if p == "/api/storage_paths/test/":
+            b = self._json(); LOG.append("  storage_path_test " + json.dumps(b))
+            d = next((x for x in documents if x["id"] == b.get("document")), None)
+            path = b.get("path", "")
+            if d is None or "{{ unknown" in path or path.count("{{") != path.count("}}"):
+                return self._send(200, False)
+            corr = next((c["name"] for c in correspondents if c["id"] == d.get("correspondent")), "none")
+            out = (path.replace("{{ title }}", d["title"]).replace("{{ correspondent }}", corr)
+                   .replace("{{ created_year }}", d["created"][:4]))
+            return self._send(200, out)
+        if p == "/api/documents/selection_data/":
+            ids = self._json().get("documents", [])
+            sel = [d for d in documents if d["id"] in ids]
+            def count(key, many=False):
+                c = {}
+                for d in sel:
+                    vals = d.get(key) or []
+                    for v in (vals if many else [vals] if vals else []):
+                        c[v] = c.get(v, 0) + 1
+                return [{"id": k, "document_count": v} for k, v in c.items()]
+            return self._send(200, {"selected_tags": count("tags", True),
+                                    "selected_correspondents": count("correspondent"),
+                                    "selected_document_types": count("document_type"),
+                                    "selected_storage_paths": count("storage_path"),
+                                    "selected_custom_fields": []})
         if p == "/api/processed_mail/bulk_delete/":
             ids = self._json().get("mail_ids", [])
             processed_mail[:] = [x for x in processed_mail if x["id"] not in ids]

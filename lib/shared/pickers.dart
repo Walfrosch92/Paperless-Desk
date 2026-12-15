@@ -6,6 +6,7 @@ import '../core/api/models.dart';
 import '../core/state/metadata.dart';
 import '../design/theme.dart';
 import '../l10n/strings.dart';
+import '../l10n/strings_more.dart';
 import 'widgets.dart';
 
 class PickerEntry {
@@ -13,7 +14,9 @@ class PickerEntry {
   final String name;
   final Color? color;
   final int? count;
-  const PickerEntry(this.id, this.name, {this.color, this.count});
+  /// Statt der Anzahl angezeigt, z. B. „3 von 5“ bei Mehrfachauswahl.
+  final String? note;
+  const PickerEntry(this.id, this.name, {this.color, this.count, this.note});
 }
 
 /// Durchsuchbare Auswahl als kompakter Dialog. Einzel- oder Mehrfachauswahl,
@@ -240,7 +243,7 @@ class _SearchPickerState extends State<_SearchPicker> {
                           : const SizedBox(width: 18)),
                   dot: e.color,
                   label: e.name,
-                  trailing: e.count != null ? '${e.count}' : null,
+                  trailing: e.note ?? (e.count != null ? '${e.count}' : null),
                 );
               },
             ),
@@ -331,16 +334,28 @@ class _Row extends StatelessWidget {
 // Vorgefertigte Picker für Paperless-Objekte
 // ---------------------------------------------------------------------------
 
-Future<Set<int>?> pickTags(BuildContext context, WidgetRef ref, Set<int> selected) {
+/// [inSelection]: wie viele der [total] ausgewählten Dokumente den Tag schon
+/// haben (Massenbearbeitung) – diese stehen oben, mit „3 von 5“.
+Future<Set<int>?> pickTags(BuildContext context, WidgetRef ref, Set<int> selected,
+    {Map<int, int>? inSelection, int total = 0, String? title, bool onlyPresent = false}) {
   final meta = ref.read(metaProvider);
+  final s = context.s;
+  var tags = [...meta.tagList];
+  if (inSelection != null) {
+    if (onlyPresent) tags = tags.where((t) => (inSelection[t.id] ?? 0) > 0).toList();
+    tags.sort((a, b) => (inSelection[b.id] ?? 0).compareTo(inSelection[a.id] ?? 0));
+  }
   return showSearchPicker(
     context,
-    title: context.s.tags,
+    title: title ?? s.tags,
     multi: true,
     selected: selected,
     entries: [
-      for (final t in meta.tagList)
-        PickerEntry(t.id, t.name, color: t.color, count: t.documentCount),
+      for (final t in tags)
+        PickerEntry(t.id, t.name,
+            color: t.color,
+            count: t.documentCount,
+            note: (inSelection?[t.id] ?? 0) > 0 ? s.nOfM(inSelection![t.id]!, total) : null),
     ],
     onCreate: (name) async {
       final t = await ref.read(metadataProvider.notifier).createTag(name);
@@ -352,14 +367,19 @@ Future<Set<int>?> pickTags(BuildContext context, WidgetRef ref, Set<int> selecte
 /// Einzelauswahl Korrespondent / Typ / Speicherpfad. Ergebnis: null =
 /// abgebrochen, (id: null) = „Keine“.
 Future<({int? id})?> pickNamed(
-    BuildContext context, WidgetRef ref, NamedKind kind, int? selected) async {
+    BuildContext context, WidgetRef ref, NamedKind kind, int? selected,
+    {Map<int, int>? inSelection, int total = 0}) async {
   final s = context.s;
   final meta = ref.read(metaProvider);
-  final list = switch (kind) {
+  final list0 = switch (kind) {
     NamedKind.correspondent => meta.correspondentList,
     NamedKind.documentType => meta.documentTypeList,
     NamedKind.storagePath => meta.storagePathList,
   };
+  final list = [...list0];
+  if (inSelection != null) {
+    list.sort((a, b) => (inSelection[b.id] ?? 0).compareTo(inSelection[a.id] ?? 0));
+  }
   final title = switch (kind) {
     NamedKind.correspondent => s.correspondent,
     NamedKind.documentType => s.documentType,
@@ -370,7 +390,10 @@ Future<({int? id})?> pickNamed(
     title: title,
     selected: {?selected},
     entries: [
-      for (final o in list) PickerEntry(o.id, o.name, count: o.documentCount)
+      for (final o in list)
+        PickerEntry(o.id, o.name,
+            count: o.documentCount,
+            note: (inSelection?[o.id] ?? 0) > 0 ? s.nOfM(inSelection![o.id]!, total) : null)
     ],
     // Speicherpfade brauchen ein Pfadmuster – nur in der Weboberfläche
     // anlegen.

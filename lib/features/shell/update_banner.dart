@@ -6,6 +6,7 @@ import '../../core/state/session.dart';
 import '../../core/update/updater.dart';
 import '../../design/theme.dart';
 import '../../l10n/strings.dart';
+import '../../l10n/strings_more.dart';
 
 /// Verfügbares Update (null = keins bekannt).
 class UpdateNotifier extends Notifier<UpdateInfo?> {
@@ -29,6 +30,71 @@ class UpdateNotifier extends Notifier<UpdateInfo?> {
 final updateProvider = NotifierProvider<UpdateNotifier, UpdateInfo?>(
   UpdateNotifier.new,
 );
+
+/// Neue Paperless-ngx-Version auf dem Server verfügbar (nur für Admins,
+/// wie in der Weboberfläche). null = nichts anzuzeigen.
+class ServerUpdateNotifier extends AsyncNotifier<String?> {
+  @override
+  Future<String?> build() async {
+    final client = ref.watch(clientProvider);
+    if (!client.info.isAdmin) return null;
+    final r = await client.remoteVersion();
+    if (r == null || !r.$2 || r.$1.isEmpty) return null;
+    if (ref.read(configProvider).dismissedServerVersion == r.$1) return null;
+    return r.$1;
+  }
+
+  Future<void> dismiss() async {
+    final v = state.value;
+    if (v != null) await ref.read(configProvider).setDismissedServerVersion(v);
+    state = const AsyncData(null);
+  }
+}
+
+final serverUpdateProvider =
+    AsyncNotifierProvider<ServerUpdateNotifier, String?>(ServerUpdateNotifier.new);
+
+class ServerUpdateBanner extends ConsumerWidget {
+  const ServerUpdateBanner({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final v = ref.watch(serverUpdateProvider).value;
+    if (v == null) return const SizedBox.shrink();
+    final s = context.s;
+    final scheme = Theme.of(context).colorScheme;
+    final fg = scheme.onSecondaryContainer;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
+      child: Material(
+        color: scheme.secondaryContainer,
+        borderRadius: BorderRadius.circular(kRadius),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(kRadius),
+          onTap: () => launchUrl(
+              Uri.parse('https://github.com/paperless-ngx/paperless-ngx/releases')),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(10, 6, 4, 6),
+            child: Row(children: [
+              Icon(Icons.dns_outlined, size: 18, color: fg),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(s.paperlessUpdate(v),
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: fg)),
+              ),
+              IconButton(
+                tooltip: s.close,
+                visualDensity: VisualDensity.compact,
+                icon: Icon(Icons.close, size: 16, color: fg),
+                onPressed: () => ref.read(serverUpdateProvider.notifier).dismiss(),
+              ),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 class UpdateBanner extends ConsumerWidget {
   const UpdateBanner({super.key});

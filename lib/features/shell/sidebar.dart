@@ -273,6 +273,7 @@ class _SidebarState extends ConsumerState<Sidebar> {
             ),
           ),
           const UpdateBanner(),
+          const ServerUpdateBanner(),
           const UploadStatusTile(),
           Divider(height: 1, color: surfaces.hairline),
           Padding(

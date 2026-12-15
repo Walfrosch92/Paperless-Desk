@@ -4,12 +4,16 @@ import 'package:material_ui/material_ui.dart';
 import 'custom_fields_list.dart';
 
 import '../../core/api/models.dart';
+import '../../core/api/document_query.dart';
 import '../../core/state/documents.dart';
 import '../../core/state/metadata.dart';
 import '../../design/theme.dart';
 import '../../l10n/strings.dart';
 import '../../shared/widgets.dart';
+import '../../core/state/session.dart' show clientProvider;
+import '../../l10n/strings_more.dart';
 import '../documents/filter_bar.dart';
+import '../documents/sharing.dart';
 
 /// Verwaltung: Tags, Korrespondenten, Dokumenttypen, Speicherpfade und
 /// gespeicherte Ansichten anlegen, bearbeiten und löschen.
@@ -125,6 +129,45 @@ class _ObjectList extends ConsumerStatefulWidget {
 class _ObjectListState extends ConsumerState<_ObjectList> {
   String _q = '';
 
+  /// Mehrfachauswahl für Löschen/Berechtigungen.
+  final _sel = <int>{};
+
+  Future<void> _bulkDelete(List<_Obj> all) async {
+    final s = context.s;
+    final chosen = all.where((o) => _sel.contains(o.id)).toList();
+    final docs = chosen.fold<int>(0, (a, o) => a + o.count);
+    final ok = await confirm(context,
+        title: s.deleteObjectsTitle(chosen.length),
+        message: s.deleteObjectsMessage(docs),
+        action: s.delete,
+        destructive: true);
+    if (!ok || !mounted) return;
+    try {
+      final current = ref.read(sidebarProvider);
+      if (chosen.any((o) => current == FilterItem(_filterKind(widget.kind), o.id))) {
+        ref.read(sidebarProvider.notifier).select(const AllItem());
+      }
+      await ref.read(clientProvider).bulkEditObjects(widget.kind.api, _sel.toList(), 'delete');
+      ref.invalidate(metadataProvider);
+      ref.invalidate(documentListProvider);
+      setState(_sel.clear);
+      if (mounted) showMessage(context, s.deletedN);
+    } catch (e) {
+      if (mounted) showMessage(context, errorText(s, e), error: true);
+    }
+  }
+
+  Future<void> _bulkPermissions() async {
+    final ids = _sel.toList();
+    await showPermissionsDialog(context, ids,
+        subtitle: context.s.nItems(ids.length),
+        onSave: (p) async {
+          await ref.read(clientProvider).bulkEditObjects(widget.kind.api, ids, 'set_permissions',
+              permissions: p);
+          ref.invalidate(metadataProvider);
+        });
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = context.s;
@@ -140,10 +183,54 @@ class _ObjectListState extends ConsumerState<_ObjectList> {
       ObjectKind.storagePath => s.newStoragePath,
     };
 
+    // Gelöschte/weggefilterte Einträge nicht ausgewählt lassen.
+    _sel.removeWhere((id) => !all.any((o) => o.id == id));
+    final allVisibleSelected = items.isNotEmpty && items.every((o) => _sel.contains(o.id));
+
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Padding(
-        padding: const EdgeInsets.fromLTRB(24, 14, 24, 10),
-        child: Row(children: [
+        padding: const EdgeInsets.fromLTRB(14, 14, 24, 10),
+        child: _sel.isNotEmpty
+            ? SizedBox(
+                height: 40,
+                child: Row(children: [
+                  Checkbox(
+                    value: allVisibleSelected ? true : null,
+                    tristate: true,
+                    onChanged: (_) => setState(() => allVisibleSelected
+                        ? _sel.clear()
+                        : _sel.addAll(items.map((o) => o.id))),
+                  ),
+                  const SizedBox(width: 6),
+                  Text(s.nSelected(_sel.length),
+                      style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
+                  const SizedBox(width: 8),
+                  if (!allVisibleSelected)
+                    TextButton(
+                      onPressed: () => setState(() => _sel.addAll(items.map((o) => o.id))),
+                      child: Text(s.selectAll),
+                    ),
+                  TextButton(onPressed: () => setState(_sel.clear), child: Text(s.clearSelection)),
+                  const Spacer(),
+                  OutlinedButton.icon(
+                    onPressed: _bulkPermissions,
+                    icon: const Icon(Icons.lock_outline, size: 17),
+                    label: Text(s.permissions),
+                  ),
+                  const SizedBox(width: 8),
+                  FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: Theme.of(context).colorScheme.error,
+                      foregroundColor: Theme.of(context).colorScheme.onError,
+                    ),
+                    onPressed: () => _bulkDelete(all),
+                    icon: const Icon(Icons.delete_outline, size: 17),
+                    label: Text(s.delete),
+                  ),
+                ]),
+              )
+            : Row(children: [
+          const SizedBox(width: 10),
           SizedBox(
             width: 280,
             child: TextField(
@@ -188,11 +275,21 @@ class _ObjectListState extends ConsumerState<_ObjectList> {
             ? matchLabel(s, o.rule.algorithm)
             : '${matchLabel(s, o.rule.algorithm)}: ${o.rule.match}',
     ].join(' · ');
+    final selected = _sel.contains(o.id);
     return InkWell(
-      onTap: () => editObject(context, ref, widget.kind, tag: o.tag, named: o.named),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+      // In der Auswahl: Klick wählt an/ab, sonst bearbeiten.
+      onTap: _sel.isNotEmpty
+          ? () => setState(() => selected ? _sel.remove(o.id) : _sel.add(o.id))
+          : () => editObject(context, ref, widget.kind, tag: o.tag, named: o.named),
+      child: Container(
+        color: selected ? surfaces.selection : null,
+        padding: const EdgeInsets.fromLTRB(14, 8, 24, 8),
         child: Row(children: [
+          Checkbox(
+            value: selected,
+            onChanged: (v) => setState(() => v == true ? _sel.add(o.id) : _sel.remove(o.id)),
+          ),
+          const SizedBox(width: 6),
           SizedBox(
             width: 26,
             child: o.color != null
@@ -461,6 +558,8 @@ class _ObjectEditorState extends ConsumerState<_ObjectEditor> {
                 style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
                 decoration: InputDecoration(labelText: s.path, helperText: s.pathHint),
               ),
+              const SizedBox(height: 12),
+              _PathTester(path: _path),
             ],
             const SizedBox(height: 18),
             DropdownButtonFormField<MatchAlgorithm>(
@@ -627,5 +726,114 @@ Future<void> deleteViewFlow(BuildContext context, WidgetRef ref, SavedView v) as
     await ref.read(metadataProvider.notifier).deleteView(v.id);
   } catch (e) {
     if (context.mounted) showMessage(context, errorText(s, e), error: true);
+  }
+}
+
+
+/// Speicherpfad an einem Beispieldokument ausprobieren (/storage_paths/test/).
+class _PathTester extends ConsumerStatefulWidget {
+  final TextEditingController path;
+  const _PathTester({required this.path});
+  @override
+  ConsumerState<_PathTester> createState() => _PathTesterState();
+}
+
+class _PathTesterState extends ConsumerState<_PathTester> {
+  List<Document>? _docs;
+  int? _doc;
+  bool _busy = false;
+  String? _result;
+  bool _invalid = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final page = await ref.read(clientProvider).documents(const DocumentQuery(), pageSize: 25);
+      if (!mounted) return;
+      setState(() {
+        _docs = page.results;
+        _doc = page.results.firstOrNull?.id;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _docs = const []);
+    }
+  }
+
+  Future<void> _test() async {
+    if (_doc == null || widget.path.text.trim().isEmpty) return;
+    setState(() => _busy = true);
+    try {
+      final r = await ref.read(clientProvider).testStoragePath(widget.path.text.trim(), _doc!);
+      if (!mounted) return;
+      setState(() {
+        _invalid = r == null || r.isEmpty || r == 'false';
+        _result = _invalid ? null : r;
+      });
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _invalid = true;
+          _result = null;
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.s;
+    final surfaces = Surfaces.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final docs = _docs;
+    if (docs != null && docs.isEmpty) {
+      return Text(s.testPathNoDocs, style: TextStyle(fontSize: 12, color: surfaces.muted));
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Row(children: [
+        Expanded(
+          child: DropdownButtonFormField<int>(
+            initialValue: _doc,
+            isExpanded: true,
+            decoration: InputDecoration(labelText: s.testPathDocument, isDense: true),
+            items: [
+              for (final d in docs ?? const <Document>[])
+                DropdownMenuItem(value: d.id, child: Text(d.title, overflow: TextOverflow.ellipsis)),
+            ],
+            onChanged: (v) => setState(() {
+              _doc = v;
+              _result = null;
+              _invalid = false;
+            }),
+          ),
+        ),
+        const SizedBox(width: 10),
+        OutlinedButton.icon(
+          onPressed: _busy || docs == null ? null : _test,
+          icon: _busy
+              ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
+              : const Icon(Icons.play_arrow_outlined, size: 18),
+          label: Text(s.testPath),
+        ),
+      ]),
+      if (_result != null || _invalid)
+        Container(
+          margin: const EdgeInsets.only(top: 10),
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: _invalid ? scheme.error.withValues(alpha: 0.1) : surfaces.selection,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: _invalid
+              ? Text(s.testPathInvalid, style: TextStyle(fontSize: 12.5, color: scheme.error))
+              : SelectableText(_result!, style: const TextStyle(fontFamily: 'monospace', fontSize: 12.5)),
+        ),
+    ]);
   }
 }

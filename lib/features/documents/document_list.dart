@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'document_table.dart';
+import 'inbox_mode.dart';
 import 'unsaved_changes.dart';
 import '../../l10n/strings_more.dart';
 
@@ -120,6 +121,12 @@ class _DocumentListPaneState extends ConsumerState<DocumentListPane> {
                 Text(total == null ? ' ' : s.nDocuments(total), style: t.bodySmall),
               ]),
             ),
+            if (item is InboxItem && (total ?? 0) > 0)
+              ToolButton(
+                icon: Icons.playlist_play,
+                tooltip: s.inboxMode,
+                onPressed: () => showInboxMode(context),
+              ),
             _SortMenu(query: query),
             MenuAnchor(
               builder: (context, c, _) => ToolButton(

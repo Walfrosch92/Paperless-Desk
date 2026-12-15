@@ -81,6 +81,11 @@ class ConfigStore {
   bool get autoUpdateCheck => _prefs.getBool(_kAutoUpdate) ?? true;
   Future<void> setAutoUpdateCheck(bool v) => _prefs.setBool(_kAutoUpdate, v);
 
+  /// Ausgeblendeter Hinweis auf eine neue Paperless-Server-Version.
+  String? get dismissedServerVersion => _prefs.getString('dismissed_server_version');
+  Future<void> setDismissedServerVersion(String v) =>
+      _prefs.setString('dismissed_server_version', v);
+
   String? get skippedVersion => _prefs.getString(_kSkippedVersion);
   Future<void> setSkippedVersion(String v) =>
       _prefs.setString(_kSkippedVersion, v);

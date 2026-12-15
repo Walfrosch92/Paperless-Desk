@@ -391,7 +391,16 @@ class DocumentPreview extends ConsumerWidget {
         ],
       );
     }
-    if (doc.isPdfPreview) return _pdf(context, client, url, key, surfaces);
+    if (doc.isPdfPreview) {
+      // Volltextsuche aktiv? Treffer im PDF markieren und hinspringen.
+      return _SearchablePdf(
+        key: key,
+        url: url,
+        headers: client.imageHeaders,
+        query: ref.watch(searchProvider),
+        build: (params) => _pdf(context, client, url, key, surfaces, extra: params),
+      );
+    }
     return _other(context, client, url, key, surfaces);
   }
 
@@ -400,13 +409,17 @@ class DocumentPreview extends ConsumerWidget {
     PaperlessClient client,
     String url,
     Key key,
-    Surfaces surfaces,
-  ) {
+    Surfaces surfaces, {
+    _PdfExtras? extra,
+  }) {
     return PdfViewer.uri(
       Uri.parse(url),
       key: key,
       headers: client.imageHeaders,
+      controller: extra?.controller,
       params: PdfViewerParams(
+        onViewerReady: extra?.onReady,
+        pagePaintCallbacks: extra?.paint,
         backgroundColor: surfaces.canvas,
         pageDropShadow: BoxShadow(
           color: Colors.black.withValues(alpha: 0.18),
@@ -689,6 +702,9 @@ class BulkPanel extends ConsumerWidget {
     final scheme = Theme.of(context).colorScheme;
     final meta = ref.watch(metaProvider);
     final actions = DocumentActions(context, ref);
+    final selKey = ([...ids]..sort()).join(',');
+    final counts = ref.watch(selectionDataProvider(selKey)).value;
+    final n = ids.length;
     final docs =
         ref
             .watch(documentListProvider)
@@ -762,7 +778,8 @@ class BulkPanel extends ConsumerWidget {
                     const SizedBox(height: 8),
                   ],
                   action(Icons.sell_outlined, s.addTags, () async {
-                    final r = await pickTags(context, ref, {});
+                    final r = await pickTags(context, ref, {},
+                        inSelection: counts?['tags'], total: n);
                     if (r != null && r.isNotEmpty) {
                       actions.bulk(ids, 'modify_tags', {
                         'add_tags': r.toList(),
@@ -772,19 +789,13 @@ class BulkPanel extends ConsumerWidget {
                   }),
                   const SizedBox(height: 8),
                   action(Icons.label_off_outlined, s.removeTags, () async {
-                    final present = docs.expand((d) => d.tags).toSet();
-                    final r = await showSearchPicker(
-                      context,
-                      title: s.removeTags,
-                      multi: true,
-                      selected: {},
-                      entries: [
-                        for (final t in meta.tagList.where(
-                          (t) => present.contains(t.id),
-                        ))
-                          PickerEntry(t.id, t.name, color: t.color),
-                      ],
-                    );
+                    final present = counts?['tags'] ??
+                        {for (final t in docs.expand((d) => d.tags)) t: 1};
+                    final r = await pickTags(context, ref, {},
+                        title: s.removeTags,
+                        inSelection: present,
+                        total: n,
+                        onlyPresent: true);
                     if (r != null && r.isNotEmpty) {
                       actions.bulk(ids, 'modify_tags', {
                         'add_tags': <int>[],
@@ -798,7 +809,7 @@ class BulkPanel extends ConsumerWidget {
                       context,
                       ref,
                       NamedKind.correspondent,
-                      null,
+                      null, inSelection: counts?['correspondents'], total: n,
                     );
                     if (r != null)
                       actions.bulk(ids, 'set_correspondent', {
@@ -814,8 +825,8 @@ class BulkPanel extends ConsumerWidget {
                         context,
                         ref,
                         NamedKind.documentType,
-                        null,
-                      );
+                        null, inSelection: counts?['document_types'], total: n,
+                    );
                       if (r != null)
                         actions.bulk(ids, 'set_document_type', {
                           'document_type': r.id,
@@ -828,7 +839,7 @@ class BulkPanel extends ConsumerWidget {
                       context,
                       ref,
                       NamedKind.storagePath,
-                      null,
+                      null, inSelection: counts?['storage_paths'], total: n,
                     );
                     if (r != null)
                       actions.bulk(ids, 'set_storage_path', {
@@ -1015,5 +1026,129 @@ class _ContentTabState extends ConsumerState<_ContentTab> {
         ]),
       ]),
     );
+  }
+}
+
+
+class _PdfExtras {
+  final PdfViewerController controller;
+  final PdfViewerReadyCallback onReady;
+  final List<PdfViewerPagePaintCallback> paint;
+  const _PdfExtras(this.controller, this.onReady, this.paint);
+}
+
+/// PDF-Vorschau, die die Wörter der Volltextsuche markiert, zum ersten
+/// Treffer springt und oben rechts „Treffer 1/3 ‹ ›“ anbietet.
+class _SearchablePdf extends StatefulWidget {
+  final String url;
+  final Map<String, String> headers;
+  final String query;
+  final Widget Function(_PdfExtras) build;
+  const _SearchablePdf({
+    super.key,
+    required this.url,
+    required this.headers,
+    required this.query,
+    required this.build,
+  });
+  @override
+  State<_SearchablePdf> createState() => _SearchablePdfState();
+}
+
+class _SearchablePdfState extends State<_SearchablePdf> {
+  final _controller = PdfViewerController();
+  late final _searcher = PdfTextSearcher(_controller)..addListener(_changed);
+  bool _ready = false;
+
+  void _changed() {
+    if (mounted) setState(() {});
+  }
+
+  /// Suchbegriffe ohne Paperless-Syntax (tag:, AND, Anführungszeichen …).
+  static Pattern? patternFor(String q) {
+    final words = q
+        .replaceAll(RegExp(r'[\w_]+:\S*'), ' ')
+        .replaceAll(RegExp(r'["()*]'), ' ')
+        .split(RegExp(r'\s+'))
+        .where((w) => w.length >= 2 && !const {'AND', 'OR', 'NOT'}.contains(w))
+        .map(RegExp.escape)
+        .toList();
+    if (words.isEmpty) return null;
+    return RegExp(words.join('|'), caseSensitive: false);
+  }
+
+  void _search() {
+    if (!_ready) return;
+    final p = patternFor(widget.query);
+    if (p == null) {
+      _searcher.resetTextSearch();
+    } else {
+      _searcher.startTextSearch(p, goToFirstMatch: true);
+    }
+  }
+
+  @override
+  void didUpdateWidget(_SearchablePdf old) {
+    super.didUpdateWidget(old);
+    if (old.query != widget.query) _search();
+  }
+
+  @override
+  void dispose() {
+    _searcher.removeListener(_changed);
+    _searcher.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.s;
+    final scheme = Theme.of(context).colorScheme;
+    final n = _searcher.matches.length;
+    final i = _searcher.currentIndex;
+    return Stack(children: [
+      Positioned.fill(
+        child: widget.build(_PdfExtras(
+          _controller,
+          (document, controller) {
+            _ready = true;
+            _search();
+          },
+          [_searcher.pageTextMatchPaintCallback],
+        )),
+      ),
+      if (n > 0)
+        Positioned(
+          top: 10,
+          right: 10,
+          child: Material(
+            elevation: 2,
+            color: scheme.surfaceContainerHigh,
+            borderRadius: BorderRadius.circular(20),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(Icons.search, size: 16, color: scheme.accentText),
+                const SizedBox(width: 6),
+                Text(s.matchOf((i ?? 0) + 1, n), style: const TextStyle(fontSize: 12.5)),
+                IconButton(
+                  tooltip: s.previousMatch,
+                  visualDensity: VisualDensity.compact,
+                  iconSize: 18,
+                  onPressed: () => _searcher.goToPrevMatch(),
+                  icon: const Icon(Icons.keyboard_arrow_up),
+                ),
+                IconButton(
+                  tooltip: s.nextMatch,
+                  visualDensity: VisualDensity.compact,
+                  iconSize: 18,
+                  onPressed: () => _searcher.goToNextMatch(),
+                  icon: const Icon(Icons.keyboard_arrow_down),
+                ),
+              ]),
+            ),
+          ),
+        ),
+    ]);
   }
 }
