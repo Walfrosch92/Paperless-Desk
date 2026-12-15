@@ -9,7 +9,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:paperless_desk/app.dart';
 import 'package:paperless_desk/core/state/documents.dart';
 import 'package:paperless_desk/core/state/session.dart';
@@ -35,6 +34,7 @@ Future<void> snap(WidgetTester tester, String name) async {
 }
 
 void main() {
+  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   // Aufnahmen für das README (Musterdaten vom Test-Server).
   testWidgets('README-Aufnahmen', (tester) async {
     await initializeDateFormatting();
