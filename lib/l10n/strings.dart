@@ -120,7 +120,7 @@ class S {
       'Dokument ist geprüft: entfernt die Posteingangs-Tags',
       'Document reviewed: removes the inbox tags');
   String get openWithSystem => _('Mit Standard-App öffnen', 'Open with default app');
-  String get openInBrowser => _('In Paperless (Browser) öffnen', 'Open in Paperless (browser)');
+  String get openInBrowser => _('Im Browser öffnen', 'Open in browser');
   String get download => _('Herunterladen', 'Download');
   String get downloadArchived => _('PDF (archiviert) speichern …', 'Save PDF (archived) …');
   String get downloadOriginal => _('Original speichern …', 'Save original …');
