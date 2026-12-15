@@ -1,4 +1,4 @@
-// Gezielter Test: Inhalt bearbeiten + lesbare Akzentfarbe (Server-Farbe, dunkel).
+// README-Aufnahmen mit Musterdaten (Ausgabe nach SNAPSHOT_DIR).
 //   python3 tool/mock_paperless/server.py 8765 &
 //   flutter test integration_test/readme_shots_test.dart -d macos
 import 'dart:io';

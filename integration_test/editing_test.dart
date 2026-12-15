@@ -1,4 +1,4 @@
-// Gezielter Test: Inhalt bearbeiten + lesbare Akzentfarbe (Server-Farbe, dunkel).
+// Gezielter Test: Seitenleistenkopf, Inhalt bearbeiten, Nachfrage bei ungespeicherten Änderungen, Einstellungsseiten.
 //   python3 tool/mock_paperless/server.py 8765 &
 //   flutter test integration_test/editing_test.dart -d macos
 import 'dart:io';
