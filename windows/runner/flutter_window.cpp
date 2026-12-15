@@ -297,7 +297,13 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
   }
   if (message == kTrayMessage) {
     UINT event = LOWORD(lparam);
-    if (event == WM_LBUTTONUP || event == WM_RBUTTONUP) TrayShowMenu();
+    if (event == WM_LBUTTONDBLCLK && tray_channel_) {
+      // Doppelklick holt das Fenster zurück.
+      tray_channel_->InvokeMethod(
+          "menu", std::make_unique<flutter::EncodableValue>(std::string("open")));
+    } else if (event == WM_LBUTTONUP || event == WM_RBUTTONUP) {
+      TrayShowMenu();
+    }
     return 0;
   }
 
@@ -332,6 +338,8 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
         start = end + 1;
       }
       // Fenster nach vorn holen (auch aus der Taskleiste).
+      // Auch wenn es im Hintergrund ausgeblendet ist (Infobereich).
+      if (!::IsWindowVisible(hwnd)) ::ShowWindow(hwnd, SW_SHOW);
       if (::IsIconic(hwnd)) ::ShowWindow(hwnd, SW_RESTORE);
       ::SetForegroundWindow(hwnd);
       if (files_channel_ && !paths.empty()) {

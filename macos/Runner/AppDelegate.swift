@@ -14,6 +14,18 @@ class AppDelegate: FlutterAppDelegate {
   var pendingFiles: [String] = []
 
   override func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+    // Mit Menüleisten-Symbol läuft die App im Hintergrund weiter.
+    return statusBar == nil
+  }
+
+  // Klick aufs Dock-Symbol bei ausgeblendetem Fenster: Fenster wieder zeigen.
+  override func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool)
+    -> Bool
+  {
+    if !flag, let window = mainFlutterWindow {
+      window.makeKeyAndOrderFront(nil)
+      NSApp.activate(ignoringOtherApps: true)
+    }
     return true
   }
 
@@ -317,9 +329,12 @@ class StatusBarItem: NSObject, NSWindowDelegate, NSDraggingDestination {
     self.onDrop = onDrop
     super.init()
     if let button = item.button {
-      button.image = NSImage(
-        systemSymbolName: "doc.text.magnifyingglass", accessibilityDescription: "Paperless Desk")
-      button.image?.isTemplate = true
+      // Bildmarke (Monitor mit Blättern) als einfarbige Vorlage.
+      let image = NSImage(named: "TrayIcon")
+      image?.size = NSSize(width: 18, height: 18)
+      image?.isTemplate = true
+      image?.accessibilityDescription = "Paperless Desk"
+      button.image = image
       button.window?.registerForDraggedTypes([.fileURL])
       button.window?.delegate = self
     }
@@ -330,8 +345,8 @@ class StatusBarItem: NSObject, NSWindowDelegate, NSDraggingDestination {
   func update(_ args: [String: Any]) {
     func label(_ k: String) -> String { args[k] as? String ?? k }
     menu.removeAllItems()
-    for (id, key) in [("upload", "u"), ("scan", ""), ("search", "")] {
-      let m = NSMenuItem(title: label(id), action: #selector(pick(_:)), keyEquivalent: key)
+    for id in ["upload", "scan", "search"] {
+      let m = NSMenuItem(title: label(id), action: #selector(pick(_:)), keyEquivalent: "")
       m.representedObject = id
       m.target = self
       menu.addItem(m)

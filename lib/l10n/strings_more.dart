@@ -248,7 +248,7 @@ extension MoreStrings on S {
   String get trayUpload => _t('Hochladen …', 'Upload …');
   String get trayScan => _t('Scannen …', 'Scan …');
   String get trayOpen => _t('Paperless Desk öffnen', 'Open Paperless Desk');
-  String get trayQuit => _t('Beenden', 'Quit');
+  String get trayQuit => _t('Paperless Desk beenden', 'Quit Paperless Desk');
   String get traySearch => _t('Suchen …', 'Search …');
   String get trayNoUploads => _t('Keine Uploads aktiv', 'No active uploads');
   String trayUploads(int n) => _t(n == 1 ? '1 Upload läuft' : '$n Uploads laufen', n == 1 ? '1 upload running' : '$n uploads running');

@@ -42,7 +42,7 @@ class DeskTray extends ConsumerStatefulWidget {
   ConsumerState<DeskTray> createState() => _DeskTrayState();
 }
 
-class _DeskTrayState extends ConsumerState<DeskTray> {
+class _DeskTrayState extends ConsumerState<DeskTray> with WindowListener {
   static const _channel = MethodChannel('paperless_desk/tray');
   static bool get _supported => Platform.isMacOS || Platform.isWindows;
   bool _shown = false;
@@ -56,12 +56,31 @@ class _DeskTrayState extends ConsumerState<DeskTray> {
         if (call.method == 'menu') _pick('${call.arguments}');
       });
     }
+    if (_supported) windowManager.addListener(this);
     WidgetsBinding.instance.addPostFrameCallback((_) => _sync());
+  }
+
+  /// Mit Symbol schließt das X nur das Fenster – die App läuft im Hintergrund
+  /// weiter (Menüleiste bzw. Infobereich), bis „Beenden“ gewählt wird.
+  Future<void> _keepRunning(bool v) async {
+    try {
+      await windowManager.setPreventClose(v);
+    } catch (_) {}
+  }
+
+  @override
+  void onWindowClose() {
+    if (_shown) {
+      windowManager.hide();
+    } else {
+      windowManager.destroy();
+    }
   }
 
   @override
   void dispose() {
     _channel.setMethodCallHandler(null);
+    if (_supported) windowManager.removeListener(this);
     _hide();
     super.dispose();
   }
@@ -110,8 +129,10 @@ class _DeskTrayState extends ConsumerState<DeskTray> {
     if (_shown && key == _lastKey) return;
     _lastKey = key;
     try {
+      final first = !_shown;
       await _channel.invokeMethod(_shown ? 'update' : 'show', l);
       _shown = true;
+      if (first) await _keepRunning(true);
     } catch (_) {
       // Kein Infobereich verfügbar – still ignorieren.
     }
@@ -121,6 +142,7 @@ class _DeskTrayState extends ConsumerState<DeskTray> {
     if (!_shown) return;
     _shown = false;
     _lastKey = '';
+    await _keepRunning(false);
     try {
       await _channel.invokeMethod('hide');
     } catch (_) {}

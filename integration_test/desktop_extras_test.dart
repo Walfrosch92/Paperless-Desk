@@ -11,6 +11,7 @@ import 'package:integration_test/integration_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:paperless_desk/app.dart';
+import 'package:window_manager/legacy.dart';
 import 'package:paperless_desk/core/state/documents.dart';
 import 'package:paperless_desk/core/state/offline.dart';
 import 'package:paperless_desk/core/state/session.dart';
@@ -55,6 +56,15 @@ void main() {
     await tester.pumpWidget(UncontrolledProviderScope(container: container, child: const PaperlessDeskApp()));
     await settle(tester, 3500);
     await (await container.read(offlineCacheProvider.future))?.clear();
+
+    // Mit Menüleisten-Symbol: Schließen blendet nur aus, die App läuft weiter.
+    await windowManager.close();
+    await settle(tester, 1500);
+    expect(await windowManager.isVisible(), isFalse);
+    await windowManager.show();
+    await windowManager.focus();
+    await settle(tester, 1500);
+    expect(await windowManager.isVisible(), isTrue);
 
     // Posteingang-Modus
     container.read(sidebarProvider.notifier).select(const InboxItem());
