@@ -17,10 +17,13 @@ import '../app_info.dart';
 ///    erneut nach dem Passwort fragen. Mit Developer-ID-Signatur → auf den
 ///    Schlüsselbund umstellen (nur [_TokenStore] tauschen).
 class ConfigStore {
-  ConfigStore._(this._prefs, this._tokens);
+  ConfigStore._(this._prefs, this._tokens, this._test);
 
   final SharedPreferences _prefs;
   final _TokenStore _tokens;
+  final bool _test;
+
+  bool get isTest => _test;
 
   /// [test]: eigener Speicherbereich für die automatischen Tests – sie dürfen
   /// die echten Einstellungen und die Anmeldung nie anfassen.
@@ -30,7 +33,7 @@ class ConfigStore {
     final tokens = Platform.isMacOS
         ? _FileTokenStore(test ? 'token-test' : 'token')
         : _SecureTokenStore(test ? 'token-test' : null);
-    return ConfigStore._(prefs, tokens);
+    return ConfigStore._(prefs, tokens, test);
   }
 
   static const _kServer = 'server_url';
@@ -50,6 +53,31 @@ class ConfigStore {
     await _tokens.write(token);
   }
 
+  // --- Weitere Server (zum schnellen Wechseln) ------------------------------
+
+  /// Gespeicherte, gerade nicht aktive Server: Liste von URLs.
+  List<String> get otherServers =>
+      (_prefs.getStringList('other_servers') ?? const []).toList();
+
+  _TokenStore _tokenFor(String url) {
+    final key = 'srv-${base64Url.encode(utf8.encode(url)).replaceAll('=', '')}';
+    final name = _test ? 'token-test-$key' : 'token-$key';
+    return Platform.isMacOS ? _FileTokenStore(name) : _SecureTokenStore(name);
+  }
+
+  Future<void> saveOtherServer(String url, String token) async {
+    await _tokenFor(url).write(token);
+    final list = otherServers..remove(url);
+    await _prefs.setStringList('other_servers', [...list, url]);
+  }
+
+  Future<String?> readOtherToken(String url) => _tokenFor(url).read();
+
+  Future<void> removeOtherServer(String url) async {
+    await _tokenFor(url).delete();
+    await _prefs.setStringList('other_servers', otherServers..remove(url));
+  }
+
   Future<void> clearConnection() async {
     await _prefs.remove(_kServer);
     await _tokens.delete();
@@ -57,6 +85,9 @@ class ConfigStore {
 
   /// Alles löschen (App zurücksetzen).
   Future<void> resetAll() async {
+    for (final u in otherServers) {
+      await _tokenFor(u).delete();
+    }
     await _tokens.delete();
     await _prefs.clear();
   }
@@ -80,6 +111,14 @@ class ConfigStore {
 
   bool get autoUpdateCheck => _prefs.getBool(_kAutoUpdate) ?? true;
   Future<void> setAutoUpdateCheck(bool v) => _prefs.setBool(_kAutoUpdate, v);
+
+  /// Symbol in der Menüleiste (macOS) bzw. im Infobereich der Taskleiste.
+  bool get showTray => _prefs.getBool('show_tray') ?? true;
+  Future<void> setShowTray(bool v) => _prefs.setBool('show_tray', v);
+
+  /// Zuletzt geöffnete Dokumente für unterwegs speichern.
+  bool get offlineEnabled => _prefs.getBool('offline_enabled') ?? true;
+  Future<void> setOfflineEnabled(bool v) => _prefs.setBool('offline_enabled', v);
 
   /// Ausgeblendeter Hinweis auf eine neue Paperless-Server-Version.
   String? get dismissedServerVersion => _prefs.getString('dismissed_server_version');

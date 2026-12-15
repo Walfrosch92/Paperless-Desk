@@ -64,7 +64,11 @@ class OfflineCache {
   OfflineCache._(this._dir);
   final Directory _dir;
 
+  /// Grenzen für automatisch gemerkte (nicht markierte) Dokumente:
+  /// Anzahl, Gesamtgröße und Größe je Datei. Markierte zählen nicht mit.
   static const maxRecent = 20;
+  static const maxRecentBytes = 300 * 1024 * 1024;
+  static const maxAutoFileBytes = 50 * 1024 * 1024;
 
   static Future<OfflineCache> forServer(String serverUrl, {bool test = false}) async {
     final base = await getApplicationSupportDirectory();
@@ -109,24 +113,52 @@ class OfflineCache {
     return await f.exists() ? f.readAsBytes() : null;
   }
 
-  Future<void> put(OfflineDoc doc, Uint8List data) async {
+  /// Ablegen. false = nicht gespeichert (zu groß für automatisches Merken).
+  Future<bool> put(OfflineDoc doc, Uint8List data) async {
+    final all = await list();
+    final old = all.where((d) => d.id == doc.id).firstOrNull;
+    final pinned = doc.pinned || (old?.pinned ?? false);
+    if (!pinned && data.length > maxAutoFileBytes) return false;
     await _file(doc.id).writeAsBytes(data, flush: true);
-    final docs = (await list()).where((d) => d.id != doc.id).toList();
-    final old = (await get(doc.id));
-    docs.insert(0, old == null ? doc : doc.copyWith(pinned: old.pinned));
-    // Unmarkierte über dem Limit entfernen (älteste zuerst).
-    final recent = docs.where((d) => !d.pinned).toList();
-    for (final d in recent.skip(maxRecent)) {
-      docs.remove(d);
+    final docs = all.where((d) => d.id != doc.id).toList()
+      ..insert(0, doc.copyWith(pinned: pinned));
+    await _trimAndWrite(docs);
+    return true;
+  }
+
+  /// Unmarkierte über Anzahl oder Gesamtgröße entfernen – älteste zuerst.
+  Future<void> _trimAndWrite(List<OfflineDoc> docs) async {
+    docs.sort((a, b) => b.savedAt.compareTo(a.savedAt));
+    var count = 0;
+    var bytes = 0;
+    for (final d in docs.where((d) => !d.pinned).toList()) {
       final f = _file(d.id);
+      final size = await f.exists() ? await f.length() : 0;
+      if (count < maxRecent && bytes + size <= maxRecentBytes) {
+        count++;
+        bytes += size;
+        continue;
+      }
+      docs.remove(d);
       if (await f.exists()) await f.delete();
     }
     await _write(docs);
   }
 
+  /// Belegter Speicher in Bytes.
+  Future<int> totalBytes() async {
+    var n = 0;
+    if (!await _dir.exists()) return 0;
+    await for (final e in _dir.list()) {
+      if (e is File) n += await e.length();
+    }
+    return n;
+  }
+
+  /// Markierung ändern. Beim Aufheben greifen die Grenzen sofort wieder.
   Future<void> setPinned(int id, bool pinned) async {
     final docs = await list();
-    await _write([for (final d in docs) d.id == id ? d.copyWith(pinned: pinned) : d]);
+    await _trimAndWrite([for (final d in docs) d.id == id ? d.copyWith(pinned: pinned) : d]);
   }
 
   Future<void> remove(int id) async {

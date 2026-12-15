@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/platform/desktop.dart';
 import '../../l10n/strings_more.dart';
+import '../../core/state/offline.dart';
 import 'unsaved_changes.dart';
 import 'package:pdfrx/pdfrx.dart';
 
@@ -103,7 +104,7 @@ class DocumentDetail extends ConsumerWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Expanded(child: DocumentPreview(doc: doc)),
+              Expanded(child: _RememberOffline(doc: doc, child: DocumentPreview(doc: doc))),
               if (layout.inspector) ...[
                 VerticalDivider(width: 1, color: surfaces.hairline),
                 SizedBox(
@@ -246,6 +247,25 @@ class _DetailHeader extends ConsumerWidget {
                   leadingIcon: const Icon(Icons.print_outlined, size: 17),
                   onPressed: () => printDocument(context, ref, doc),
                   child: Text(s.print),
+                ),
+              if (offlineSupported(doc))
+                MenuItemButton(
+                  leadingIcon: Icon(
+                      (ref.watch(offlineDocProvider(doc.id)).value?.pinned ?? false)
+                          ? Icons.offline_pin
+                          : Icons.offline_pin_outlined,
+                      size: 17),
+                  onPressed: () {
+                    final pinned = ref.read(offlineDocProvider(doc.id)).value?.pinned ?? false;
+                    ref.read(offlineSaverProvider).save(doc, pin: !pinned).then((_) {
+                      if (context.mounted) {
+                        showMessage(context, pinned ? s.offlineUnpinned : s.offlinePinned);
+                      }
+                    }, onError: (e) {
+                      if (context.mounted) showMessage(context, errorText(s, e), error: true);
+                    });
+                  },
+                  child: Text(s.keepOffline),
                 ),
               const Divider(),
               MenuItemButton(
@@ -1151,4 +1171,39 @@ class _SearchablePdfState extends State<_SearchablePdf> {
         ),
     ]);
   }
+}
+
+
+/// Geöffnete Dokumente still offline merken (wenn eingeschaltet).
+class _RememberOffline extends ConsumerStatefulWidget {
+  final Document doc;
+  final Widget child;
+  const _RememberOffline({required this.doc, required this.child});
+  @override
+  ConsumerState<_RememberOffline> createState() => _RememberOfflineState();
+}
+
+class _RememberOfflineState extends ConsumerState<_RememberOffline> {
+  @override
+  void initState() {
+    super.initState();
+    _remember();
+  }
+
+  @override
+  void didUpdateWidget(_RememberOffline old) {
+    super.didUpdateWidget(old);
+    if (old.doc.id != widget.doc.id || old.doc.modified != widget.doc.modified) _remember();
+  }
+
+  void _remember() {
+    final d = widget.doc;
+    // Kurz warten: schnelles Durchblättern lädt nicht jedes Dokument.
+    Future.delayed(const Duration(seconds: 2), () {
+      if (mounted && widget.doc.id == d.id) ref.read(offlineSaverProvider).remember(d);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

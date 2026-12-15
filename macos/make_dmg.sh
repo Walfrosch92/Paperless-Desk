@@ -28,6 +28,10 @@ flutter build macos --release --build-name="$VERSION" --build-number="${GITHUB_R
 STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT
 ditto "$APP" "$STAGE/$APP_NAME.app"
+# Finder-Dienst auf Deutsch („Zu Paperless hochladen“) – vor dem Signieren.
+mkdir -p "$STAGE/$APP_NAME.app/Contents/Resources/de.lproj"
+printf '"Upload to Paperless" = "Zu Paperless hochladen";\n' \
+  > "$STAGE/$APP_NAME.app/Contents/Resources/de.lproj/ServicesMenu.strings"
 ln -s /Applications "$STAGE/Programme"
 
 if [ -n "$SIGN_ID" ]; then

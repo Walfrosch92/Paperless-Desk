@@ -17,6 +17,7 @@ import '../../core/state/server.dart';
 import '../settings/settings_dialog.dart';
 import '../upload/upload_actions.dart';
 import '../upload/upload_status.dart';
+import 'server_switcher.dart';
 import 'update_banner.dart';
 import '../../shared/server_logo.dart';
 import '../setup/app_mark.dart';
@@ -42,7 +43,8 @@ class _SidebarState extends ConsumerState<Sidebar> {
     final current = ref.watch(sidebarProvider);
     final inbox = ref.watch(inboxCountProvider).value;
     final client = ref.watch(clientProvider);
-    if (ref.watch(slimSidebarProvider)) return _SlimSidebar(current: current, inbox: inbox);
+    if (ref.watch(slimSidebarProvider))
+      return _SlimSidebar(current: current, inbox: inbox);
 
     final views = meta.savedViews.where((v) => v.showInSidebar).toList();
     final viewList = sortViews(
@@ -61,22 +63,30 @@ class _SidebarState extends ConsumerState<Sidebar> {
                 setState(() => open ? _open.remove(kind) : _open.add(kind)),
             child: SectionLabel(
               title,
-              trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                if (kind == FilterKind.view && open && viewList.length > 1)
-                  Tooltip(
-                    message: s.reorderViews,
-                    child: InkWell(
-                      onTap: () => showReorderViews(context, ref, 'sidebar', viewList),
-                      child: Icon(Icons.swap_vert, size: 15, color: surfaces.muted),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (kind == FilterKind.view && open && viewList.length > 1)
+                    Tooltip(
+                      message: s.reorderViews,
+                      child: InkWell(
+                        onTap: () =>
+                            showReorderViews(context, ref, 'sidebar', viewList),
+                        child: Icon(
+                          Icons.swap_vert,
+                          size: 15,
+                          color: surfaces.muted,
+                        ),
+                      ),
                     ),
+                  const SizedBox(width: 4),
+                  Icon(
+                    open ? Icons.expand_less : Icons.expand_more,
+                    size: 16,
+                    color: surfaces.muted,
                   ),
-                const SizedBox(width: 4),
-                Icon(
-                  open ? Icons.expand_less : Icons.expand_more,
-                  size: 16,
-                  color: surfaces.muted,
-                ),
-              ]),
+                ],
+              ),
             ),
           ),
           if (open) ...children,
@@ -94,29 +104,36 @@ class _SidebarState extends ConsumerState<Sidebar> {
           const _SidebarHeader(),
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-            child: Row(children: [
-              Expanded(
-                child: FilledButton.icon(
-                  style: FilledButton.styleFrom(minimumSize: const Size(0, 40)),
-                  onPressed: () => pickAndUpload(context, ref),
-                  icon: const Icon(Icons.upload_file_outlined, size: 18),
-                  label: Text(s.upload),
-                ),
-              ),
-              const SizedBox(width: 6),
-              Tooltip(
-                message: s.scan,
-                child: FilledButton.tonal(
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size(44, 40),
-                    maximumSize: const Size(44, 40),
-                    padding: EdgeInsets.zero,
+            child: Row(
+              children: [
+                Expanded(
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(0, 40),
+                    ),
+                    onPressed: () => pickAndUpload(context, ref),
+                    icon: const Icon(Icons.upload_file_outlined, size: 18),
+                    label: Text(s.upload),
                   ),
-                  onPressed: () => scanAndUpload(context, ref),
-                  child: const Icon(Icons.document_scanner_outlined, size: 18),
                 ),
-              ),
-            ]),
+                const SizedBox(width: 6),
+                Tooltip(
+                  message: s.scan,
+                  child: FilledButton.tonal(
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(44, 40),
+                      maximumSize: const Size(44, 40),
+                      padding: EdgeInsets.zero,
+                    ),
+                    onPressed: () => scanAndUpload(context, ref),
+                    child: const Icon(
+                      Icons.document_scanner_outlined,
+                      size: 18,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
           Expanded(
             child: ListView(
@@ -290,37 +307,51 @@ class _SidebarState extends ConsumerState<Sidebar> {
                 ),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: Tooltip(
-                    message:
-                        '${client.baseUrl}\nPaperless-ngx ${client.info.version} · API ${client.info.apiVersion}',
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          Uri.tryParse(client.baseUrl)?.host ?? client.baseUrl,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                        if (client.info.username != null)
+                  child: MenuAnchor(
+                    alignmentOffset: const Offset(0, -4),
+                    menuChildren: serverMenuEntries(
+                      context,
+                      ref,
+                      client.baseUrl,
+                    ),
+                    builder: (context, c, child) => InkWell(
+                      borderRadius: BorderRadius.circular(6),
+                      onTap: () => c.isOpen ? c.close() : c.open(),
+                      child: child,
+                    ),
+                    child: Tooltip(
+                      message:
+                          '${client.baseUrl}\nPaperless-ngx ${client.info.version} · API ${client.info.apiVersion}',
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
                           Text(
-                            client.info.username!,
+                            serverLabel(client.baseUrl),
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: surfaces.muted,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
                             ),
                           ),
-                      ],
+                          if (client.info.username != null)
+                            Text(
+                              client.info.username!,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: surfaces.muted,
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
                 ToolButton(
                   icon: Icons.keyboard_double_arrow_left,
                   tooltip: s.collapseSidebar,
-                  onPressed: () => ref.read(slimSidebarProvider.notifier).toggle(),
+                  onPressed: () =>
+                      ref.read(slimSidebarProvider.notifier).toggle(),
                 ),
                 ToolButton(
                   icon: Icons.settings_outlined,
@@ -569,7 +600,6 @@ Tag? sidebarTag(SidebarItem item, Metadata meta) =>
     ? meta.tags[item.id]
     : null;
 
-
 /// Schmale Seitenleiste: nur Symbole mit Tooltip.
 class _SlimSidebar extends ConsumerWidget {
   final SidebarItem current;
@@ -586,7 +616,8 @@ class _SlimSidebar extends ConsumerWidget {
       (Icons.space_dashboard_outlined, s.dashboard, const DashboardItem(), 0),
       (Icons.inbox_outlined, s.inbox, const InboxItem(), inbox ?? 0),
       (Icons.folder_copy_outlined, s.allDocuments, const AllItem(), 0),
-      if (ref.watch(aiEnabledProvider)) (Icons.auto_awesome_outlined, s.askArchive, const ChatItem(), 0),
+      if (ref.watch(aiEnabledProvider))
+        (Icons.auto_awesome_outlined, s.askArchive, const ChatItem(), 0),
       (Icons.delete_outline, s.trash, const TrashItem(), 0),
       (Icons.pending_actions_outlined, s.tasks, const TasksItem(), tasks),
       (Icons.tune, s.manage, const ManageItem(), 0),
@@ -594,7 +625,13 @@ class _SlimSidebar extends ConsumerWidget {
         (Icons.admin_panel_settings_outlined, s.admin, const AdminItem(), 0),
     ];
 
-    Widget button(IconData icon, String tip, VoidCallback onTap, {bool selected = false, int badge = 0}) {
+    Widget button(
+      IconData icon,
+      String tip,
+      VoidCallback onTap, {
+      bool selected = false,
+      int badge = 0,
+    }) {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 2),
         child: Tooltip(
@@ -614,7 +651,11 @@ class _SlimSidebar extends ConsumerWidget {
                     isLabelVisible: badge > 0,
                     label: Text('$badge'),
                     offset: const Offset(6, -6),
-                    child: Icon(icon, size: 19, color: selected ? surfaces.selectionText : null),
+                    child: Icon(
+                      icon,
+                      size: 19,
+                      color: selected ? surfaces.selectionText : null,
+                    ),
                   ),
                 ),
               ),
@@ -627,42 +668,57 @@ class _SlimSidebar extends ConsumerWidget {
     return Container(
       width: kSlimSidebarWidth,
       color: surfaces.sidebar,
-      child: Column(children: [
-        SizedBox(height: kTitlebarInset),
-        // Eingeklappt: ganz oben nur das Logo.
-        const Padding(
-          padding: EdgeInsets.only(top: 4, bottom: 12),
-          child: _LogoMark(size: 32),
-        ),
-        Tooltip(
-          message: s.upload,
-          child: IconButton.filled(
-            onPressed: () => pickAndUpload(context, ref),
-            icon: const Icon(Icons.upload_file_outlined, size: 19),
-            style: IconButton.styleFrom(backgroundColor: scheme.primary),
+      child: Column(
+        children: [
+          SizedBox(height: kTitlebarInset),
+          // Eingeklappt: ganz oben nur das Logo.
+          const Padding(
+            padding: EdgeInsets.only(top: 4, bottom: 12),
+            child: _LogoMark(size: 32),
           ),
-        ),
-        const SizedBox(height: 8),
-        Expanded(
-          child: ListView(children: [
-            for (final (icon, label, item, badge) in entries)
-              Center(
-                child: button(icon, label, () => ref.read(sidebarProvider.notifier).select(item),
-                    selected: current == item, badge: badge),
-              ),
-          ]),
-        ),
-        Divider(height: 1, color: surfaces.hairline),
-        const SizedBox(height: 4),
-        button(Icons.keyboard_double_arrow_right, s.expandSidebar,
-            () => ref.read(slimSidebarProvider.notifier).toggle()),
-        button(Icons.settings_outlined, s.settings, () => showSettings(context)),
-        const SizedBox(height: 6),
-      ]),
+          Tooltip(
+            message: s.upload,
+            child: IconButton.filled(
+              onPressed: () => pickAndUpload(context, ref),
+              icon: const Icon(Icons.upload_file_outlined, size: 19),
+              style: IconButton.styleFrom(backgroundColor: scheme.primary),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Expanded(
+            child: ListView(
+              children: [
+                for (final (icon, label, item, badge) in entries)
+                  Center(
+                    child: button(
+                      icon,
+                      label,
+                      () => ref.read(sidebarProvider.notifier).select(item),
+                      selected: current == item,
+                      badge: badge,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          Divider(height: 1, color: surfaces.hairline),
+          const SizedBox(height: 4),
+          button(
+            Icons.keyboard_double_arrow_right,
+            s.expandSidebar,
+            () => ref.read(slimSidebarProvider.notifier).toggle(),
+          ),
+          button(
+            Icons.settings_outlined,
+            s.settings,
+            () => showSettings(context),
+          ),
+          const SizedBox(height: 6),
+        ],
+      ),
     );
   }
 }
-
 
 /// Kopf der Seitenleiste: Logo und Name in einer Zeile.
 /// Eigenes Server-Logo (falls vorhanden), sonst das App-Symbol; breite Logos
@@ -682,23 +738,28 @@ class _SidebarHeader extends ConsumerWidget {
         height: 36,
         child: wide
             ? const ServerLogo(height: 34)
-            : Row(children: [
-                const _LogoMark(size: 32),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, letterSpacing: -0.1),
+            : Row(
+                children: [
+                  const _LogoMark(size: 32),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: -0.1,
+                      ),
+                    ),
                   ),
-                ),
-              ]),
+                ],
+              ),
       ),
     );
   }
 }
-
 
 /// Quadratisches Logo: eigenes Server-Logo (wenn nicht breit), sonst App-Symbol.
 class _LogoMark extends ConsumerWidget {

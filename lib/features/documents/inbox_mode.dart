@@ -142,7 +142,6 @@ class _InboxModeState extends ConsumerState<_InboxMode> {
     final surfaces = Surfaces.of(context);
     final docs = _docs;
     final doc = _doc;
-    final mod = isMac ? '⌘' : 'Strg+';
 
     Widget body;
     if (_error != null) {
@@ -212,19 +211,19 @@ class _InboxModeState extends ConsumerState<_InboxMode> {
               TextButton.icon(
                 onPressed: doc == null || _i == 0 ? null : () => _go(-1),
                 icon: const Icon(Icons.arrow_back, size: 18),
-                label: Text('${s.back}  $mod←'),
+                label: Text(s.back),
               ),
               const SizedBox(width: 6),
               TextButton.icon(
                 onPressed: doc == null || _i >= n - 1 ? null : () => _go(1),
                 icon: const Icon(Icons.arrow_forward, size: 18),
-                label: Text('${s.skip}  $mod→'),
+                label: Text(s.skip),
               ),
               const Spacer(),
               OutlinedButton.icon(
                 onPressed: doc == null ? null : () => applySuggestionsIntent.value++,
                 icon: const Icon(Icons.auto_fix_high_outlined, size: 18),
-                label: Text('${s.applySuggestions}  $mod⇧V'),
+                label: Text(s.applySuggestions),
               ),
               const SizedBox(width: 10),
               FilledButton.icon(
@@ -232,7 +231,7 @@ class _InboxModeState extends ConsumerState<_InboxMode> {
                 icon: _busy
                     ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
                     : const Icon(Icons.check, size: 18),
-                label: Text('${s.doneAndNext}  $mod↵'),
+                label: Text(s.doneAndNext),
               ),
             ]),
           ),

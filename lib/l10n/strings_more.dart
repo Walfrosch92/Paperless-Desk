@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'strings.dart';
 
 /// Texte für Zusatzfelder, Profil, Konfiguration, globale Suche,
@@ -242,6 +244,55 @@ extension MoreStrings on S {
   String matchOf(int i, int n) => _t('Treffer $i von $n', 'Match $i of $n');
   String get previousMatch => _t('Vorheriger Treffer', 'Previous match');
   String get nextMatch => _t('Nächster Treffer', 'Next match');
+  // Menüleiste / Taskleiste
+  String get trayUpload => _t('Hochladen …', 'Upload …');
+  String get trayScan => _t('Scannen …', 'Scan …');
+  String get trayOpen => _t('Paperless Desk öffnen', 'Open Paperless Desk');
+  String get trayQuit => _t('Beenden', 'Quit');
+  String get traySearch => _t('Suchen …', 'Search …');
+  String get trayNoUploads => _t('Keine Uploads aktiv', 'No active uploads');
+  String trayUploads(int n) => _t(n == 1 ? '1 Upload läuft' : '$n Uploads laufen', n == 1 ? '1 upload running' : '$n uploads running');
+  String get showTray => _t(
+      Platform.isMacOS ? 'Symbol in der Menüleiste' : 'Symbol im Infobereich der Taskleiste',
+      Platform.isMacOS ? 'Icon in the menu bar' : 'Icon in the taskbar notification area');
+  String get showTrayHint => _t(
+      Platform.isMacOS
+          ? 'Menü zum Hochladen, Scannen und Suchen; Dateien auf das Symbol ziehen lädt sie hoch. Zeigt laufende Uploads.'
+          : 'Menü zum Hochladen, Scannen und Suchen. Zeigt laufende Uploads.',
+      Platform.isMacOS
+          ? 'Menu to upload, scan and search; drop files on the icon to upload them. Shows running uploads.'
+          : 'Menu to upload, scan and search. Shows running uploads.');
+  // Offline lesen
+  String get keepOffline => _t('Offline verfügbar halten', 'Keep available offline');
+  String get offlinePinned => _t('Bleibt offline verfügbar.', 'Kept available offline.');
+  String get offlineUnpinned => _t('Nicht mehr dauerhaft offline.', 'No longer kept offline.');
+  String get offline => _t('Offline', 'Offline');
+  String get offlineDocuments => _t('Offline-Dokumente', 'Offline documents');
+  String get offlineEnabled => _t('Zuletzt geöffnete Dokumente offline speichern', 'Save recently opened documents for offline use');
+  String get offlineEnabledHint => _t(
+      'Die letzten 20 geöffneten Dokumente und alle als „Offline verfügbar“ markierten bleiben lesbar, auch ohne Verbindung zum Server. Sie liegen nur auf diesem Computer, nur für dein Benutzerkonto lesbar.',
+      'The last 20 opened documents and all marked “Keep available offline” stay readable without a connection. They are stored only on this computer, readable only by your user account.');
+  String offlineStored(int n, int pinned) =>
+      _t('$n gespeichert, davon $pinned dauerhaft', '$n stored, $pinned kept permanently');
+  String get offlineClear => _t('Offline-Speicher leeren', 'Clear offline storage');
+  String get offlineShow => _t('Offline-Dokumente anzeigen', 'Show offline documents');
+  String get offlineNone => _t('Noch keine Dokumente offline gespeichert.', 'No documents stored offline yet.');
+  String get offlineLimits => _t(
+      'Automatisch gemerkt werden höchstens 20 Dokumente mit zusammen 300 MB; Dateien über 50 MB nur, wenn du sie markierst. Die ältesten fallen zuerst heraus.',
+      'At most 20 documents totalling 300 MB are kept automatically; files over 50 MB only when you mark them. The oldest are removed first.');
+  String get offlineReadOnly => _t('Offline – nur lesen', 'Offline – read only');
+  // Mehrere Server
+  String get addServer => _t('Server hinzufügen …', 'Add server …');
+  String get addAndSwitch => _t('Hinzufügen & wechseln', 'Add & switch');
+  String get switchToServer => _t('Zu diesem Server wechseln', 'Switch to this server');
+  String switchedTo(String h) => _t('Verbunden mit $h', 'Connected to $h');
+  String get remove => _t('Entfernen', 'Remove');
+  String removeServerTitle(String h) => _t('„$h“ entfernen?', 'Remove “$h”?');
+  String get removeServerMessage => _t(
+      'Die gespeicherte Anmeldung für diesen Server wird gelöscht. Auf dem Server selbst ändert sich nichts.',
+      'The saved sign-in for this server is deleted. Nothing changes on the server itself.');
+  String get usernamePassword => _t('Benutzer & Kennwort', 'Username & password');
+  String get servers => _t('Server', 'Servers');
   // Posteingang-Modus
   String get inboxMode => _t('Posteingang abarbeiten', 'Process inbox');
   String get inboxModeEmpty => _t('Posteingang ist leer', 'Inbox is empty');

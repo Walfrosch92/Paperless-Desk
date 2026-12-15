@@ -60,10 +60,81 @@ class AppDelegate: FlutterAppDelegate {
     }
     scanChannel = scan
 
+    // Dokument aus der App in Finder/Mail … ziehen.
+    let drag = FlutterMethodChannel(
+      name: "paperless_desk/drag", binaryMessenger: controller.engine.binaryMessenger)
+    drag.setMethodCallHandler { [weak self, weak controller] call, result in
+      guard call.method == "startDrag",
+        let args = call.arguments as? [String: Any],
+        let path = args["path"] as? String,
+        let view = controller?.view
+      else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      self?.dragSource = FileDragSource(path: path, view: view) { ok in
+        result(ok)
+        self?.dragSource = nil
+      }
+      self?.dragSource?.start()
+    }
+    dragChannel = drag
+
+    // Symbol in der Menüleiste: Menü + Dateien darauf ziehen = hochladen.
+    let tray = FlutterMethodChannel(
+      name: "paperless_desk/tray", binaryMessenger: controller.engine.binaryMessenger)
+    tray.setMethodCallHandler { [weak self] call, result in
+      guard let self = self else { return }
+      let args = call.arguments as? [String: Any] ?? [:]
+      switch call.method {
+      case "show":
+        if self.statusBar == nil {
+          self.statusBar = StatusBarItem(
+            onMenu: { id in tray.invokeMethod("menu", arguments: id) },
+            onDrop: { paths in self.deliver(paths) })
+        }
+        self.statusBar?.update(args)
+        result(nil)
+      case "update":
+        self.statusBar?.update(args)
+        result(nil)
+      case "hide":
+        self.statusBar?.remove()
+        self.statusBar = nil
+        result(nil)
+      default:
+        result(FlutterMethodNotImplemented)
+      }
+    }
+    trayChannel = tray
+
+    // Finder: Rechtsklick → Dienste → „Zu Paperless hochladen“.
+    NSApp.servicesProvider = self
+    NSUpdateDynamicServices()
+
     // Weitere Fenster (Dokument in eigenem Fenster): dort alle Plugins registrieren.
     FlutterMultiWindowPlugin.setOnWindowCreatedCallback { controller in
       RegisterGeneratedPlugins(registry: controller)
     }
+  }
+
+  var dragChannel: FlutterMethodChannel?
+  var dragSource: FileDragSource?
+  var trayChannel: FlutterMethodChannel?
+  var statusBar: StatusBarItem?
+
+  /// Finder-Dienst (Info.plist → NSServices, NSMessage „uploadFiles“).
+  @objc func uploadFiles(
+    _ pboard: NSPasteboard, userData: String?,
+    error: AutoreleasingUnsafeMutablePointer<NSString?>
+  ) {
+    let urls =
+      pboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true])
+      as? [URL] ?? []
+    let paths = urls.map { $0.path }
+    guard !paths.isEmpty else { return }
+    NSApp.activate(ignoringOtherApps: true)
+    deliver(paths)
   }
 
   var scanChannel: FlutterMethodChannel?
@@ -164,5 +235,156 @@ final class ScanPanel: NSObject, NSWindowDelegate, IKDeviceBrowserViewDelegate, 
     guard !finished else { return }
     finished = true
     done(files)
+  }
+}
+
+
+/// Zieht eine Datei aus dem Flutter-Fenster heraus (Finder, Mail, Schreibtisch …).
+class FileDragSource: NSObject, NSDraggingSource {
+  let path: String
+  weak var view: NSView?
+  let done: (Bool) -> Void
+
+  init(path: String, view: NSView, done: @escaping (Bool) -> Void) {
+    self.path = path
+    self.view = view
+    self.done = done
+  }
+
+  func start() {
+    // Maustaste schon losgelassen (Datei kam zu spät)? Dann nichts tun.
+    guard let view = view, let window = view.window, NSEvent.pressedMouseButtons & 1 == 1 else {
+      done(false)
+      return
+    }
+    let loc = window.mouseLocationOutsideOfEventStream
+    let event: NSEvent
+    if let e = NSApp.currentEvent,
+      e.type == .leftMouseDragged || e.type == .leftMouseDown, e.window == window
+    {
+      event = e
+    } else if let e = NSEvent.mouseEvent(
+      with: .leftMouseDragged, location: loc, modifierFlags: [],
+      timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+      context: nil, eventNumber: 0, clickCount: 1, pressure: 1)
+    {
+      event = e
+    } else {
+      done(false)
+      return
+    }
+    let url = URL(fileURLWithPath: path)
+    let item = NSDraggingItem(pasteboardWriter: url as NSURL)
+    let icon = NSWorkspace.shared.icon(forFile: path)
+    icon.size = NSSize(width: 48, height: 48)
+    let p = view.convert(loc, from: nil)
+    item.setDraggingFrame(NSRect(x: p.x - 24, y: p.y - 24, width: 48, height: 48), contents: icon)
+    view.beginDraggingSession(with: [item], event: event, source: self)
+  }
+
+  func draggingSession(
+    _ session: NSDraggingSession, sourceOperationMaskFor context: NSDraggingContext
+  ) -> NSDragOperation {
+    return context == .outsideApplication ? .copy : []
+  }
+
+  func draggingSession(
+    _ session: NSDraggingSession, endedAt screenPoint: NSPoint, operation: NSDragOperation
+  ) {
+    // Flutter hat das Loslassen nicht gesehen (es ging an das Ziel) – nachreichen.
+    if let window = view?.window,
+      let up = NSEvent.mouseEvent(
+        with: .leftMouseUp, location: window.mouseLocationOutsideOfEventStream, modifierFlags: [],
+        timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+        context: nil, eventNumber: 0, clickCount: 1, pressure: 0)
+    {
+      window.sendEvent(up)
+    }
+    done(operation != [])
+  }
+}
+
+/// Symbol in der Menüleiste mit Menü; Dateien darauf ziehen lädt sie hoch.
+class StatusBarItem: NSObject, NSWindowDelegate, NSDraggingDestination {
+  let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+  let onMenu: (String) -> Void
+  let onDrop: ([String]) -> Void
+  let menu = NSMenu()
+  let statusLine = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+
+  init(onMenu: @escaping (String) -> Void, onDrop: @escaping ([String]) -> Void) {
+    self.onMenu = onMenu
+    self.onDrop = onDrop
+    super.init()
+    if let button = item.button {
+      button.image = NSImage(
+        systemSymbolName: "doc.text.magnifyingglass", accessibilityDescription: "Paperless Desk")
+      button.image?.isTemplate = true
+      button.window?.registerForDraggedTypes([.fileURL])
+      button.window?.delegate = self
+    }
+    item.menu = menu
+  }
+
+  /// args: Beschriftungen (upload, scan, search, open, quit), status, active.
+  func update(_ args: [String: Any]) {
+    func label(_ k: String) -> String { args[k] as? String ?? k }
+    menu.removeAllItems()
+    for (id, key) in [("upload", "u"), ("scan", ""), ("search", "")] {
+      let m = NSMenuItem(title: label(id), action: #selector(pick(_:)), keyEquivalent: key)
+      m.representedObject = id
+      m.target = self
+      menu.addItem(m)
+    }
+    menu.addItem(.separator())
+    statusLine.title = args["status"] as? String ?? ""
+    statusLine.isEnabled = false
+    menu.addItem(statusLine)
+    menu.addItem(.separator())
+    for id in ["open", "quit"] {
+      let m = NSMenuItem(title: label(id), action: #selector(pick(_:)), keyEquivalent: id == "quit" ? "q" : "")
+      m.representedObject = id
+      m.target = self
+      menu.addItem(m)
+    }
+    let active = args["active"] as? Int ?? 0
+    item.button?.title = active > 0 ? " \(active)" : ""
+    item.button?.imagePosition = .imageLeading
+  }
+
+  @objc func pick(_ sender: NSMenuItem) {
+    guard let id = sender.representedObject as? String else { return }
+    if id == "quit" {
+      NSApp.terminate(nil)
+      return
+    }
+    NSApp.activate(ignoringOtherApps: true)
+    onMenu(id)
+  }
+
+  func remove() {
+    NSStatusBar.system.removeStatusItem(item)
+  }
+
+  // Dateien auf das Symbol ziehen.
+  func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
+    item.button?.highlight(true)
+    return .copy
+  }
+
+  func draggingExited(_ sender: NSDraggingInfo?) {
+    item.button?.highlight(false)
+  }
+
+  func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+    item.button?.highlight(false)
+    let urls =
+      sender.draggingPasteboard.readObjects(
+        forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
+    let paths = urls.map { $0.path }
+    guard !paths.isEmpty else { return false }
+    NSApp.activate(ignoringOtherApps: true)
+    onDrop(paths)
+    return true
   }
 }

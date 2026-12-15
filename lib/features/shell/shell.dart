@@ -22,6 +22,7 @@ import '../documents/document_actions.dart';
 import '../documents/document_list.dart';
 import '../documents/metadata_editor.dart';
 import '../documents/unsaved_changes.dart';
+import '../../core/platform/tray.dart';
 import '../search/command_palette.dart';
 import '../settings/settings_dialog.dart';
 import '../upload/upload_actions.dart';
@@ -156,62 +157,74 @@ class _ShellState extends ConsumerState<Shell> {
     final item = ref.watch(sidebarProvider);
 
     return Scaffold(
-      body: DesktopServices(
+      body: DeskTray(
+        onUpload: () => pickAndUpload(context, ref),
+        onScan: () => scanAndUpload(context, ref),
         onQuickSearch: () => showCommandPalette(context),
-        onOpenDocument: (id) => openDocumentInMain(ref, id),
-        child: WindowDropZone(
-        child: Focus(
-          focusNode: shellFocus,
-          autofocus: true,
-          onKeyEvent: _onKey,
-          child: LayoutBuilder(
-            builder: (context, c) {
-              final wide = c.maxWidth >= 1100;
-              final listWidth = layout.listWidth.clamp(
-                300.0,
-                c.maxWidth * 0.45,
-              );
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Sidebar(),
-                  VerticalDivider(width: 1, color: surfaces.hairline),
-                  if (isPageItem(item))
-                    Expanded(
-                      child: switch (item) {
-                        DashboardItem() => const DashboardPage(),
-                        TasksItem() => const TasksPage(),
-                        AdminItem() => const AdminPage(),
-                        TrashItem() => const TrashPage(),
-                        ManageItem() => const ManagePage(),
-                        _ => const ArchiveChatPage(),
-                      },
-                    )
-                  else if (wide) ...[
-                    SizedBox(width: listWidth, child: const DocumentListPane()),
-                    _Splitter(
-                      onDrag: (dx) => ref
-                          .read(layoutProvider.notifier)
-                          .setListWidth(
-                            (listWidth + dx).clamp(300.0, c.maxWidth * 0.45),
-                          ),
-                    ),
-                    const Expanded(child: DetailPane()),
-                  ] else
-                    Expanded(
-                      child: hasSelection
-                          ? DetailPane(
-                              onBack: () => _guarded(
-                                  ref.read(selectionProvider.notifier).clear),
-                            )
-                          : const DocumentListPane(),
-                    ),
-                ],
-              );
-            },
+        child: DesktopServices(
+          onQuickSearch: () => showCommandPalette(context),
+          onOpenDocument: (id) => openDocumentInMain(ref, id),
+          child: WindowDropZone(
+            child: Focus(
+              focusNode: shellFocus,
+              autofocus: true,
+              onKeyEvent: _onKey,
+              child: LayoutBuilder(
+                builder: (context, c) {
+                  final wide = c.maxWidth >= 1100;
+                  final listWidth = layout.listWidth.clamp(
+                    300.0,
+                    c.maxWidth * 0.45,
+                  );
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Sidebar(),
+                      VerticalDivider(width: 1, color: surfaces.hairline),
+                      if (isPageItem(item))
+                        Expanded(
+                          child: switch (item) {
+                            DashboardItem() => const DashboardPage(),
+                            TasksItem() => const TasksPage(),
+                            AdminItem() => const AdminPage(),
+                            TrashItem() => const TrashPage(),
+                            ManageItem() => const ManagePage(),
+                            _ => const ArchiveChatPage(),
+                          },
+                        )
+                      else if (wide) ...[
+                        SizedBox(
+                          width: listWidth,
+                          child: const DocumentListPane(),
+                        ),
+                        _Splitter(
+                          onDrag: (dx) => ref
+                              .read(layoutProvider.notifier)
+                              .setListWidth(
+                                (listWidth + dx).clamp(
+                                  300.0,
+                                  c.maxWidth * 0.45,
+                                ),
+                              ),
+                        ),
+                        const Expanded(child: DetailPane()),
+                      ] else
+                        Expanded(
+                          child: hasSelection
+                              ? DetailPane(
+                                  onBack: () => _guarded(
+                                    ref.read(selectionProvider.notifier).clear,
+                                  ),
+                                )
+                              : const DocumentListPane(),
+                        ),
+                    ],
+                  );
+                },
+              ),
+            ),
           ),
         ),
-      ),
       ),
     );
   }

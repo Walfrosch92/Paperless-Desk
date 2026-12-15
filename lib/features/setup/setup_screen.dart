@@ -6,7 +6,11 @@ import '../../core/app_info.dart';
 import '../../core/state/session.dart';
 import '../../core/storage/config_store.dart';
 import '../../design/theme.dart';
+import '../../core/state/offline.dart';
 import '../../l10n/strings.dart';
+import '../../l10n/strings_more.dart';
+import '../offline/offline_screen.dart';
+import '../shell/server_switcher.dart';
 import '../../shared/widgets.dart';
 import 'app_mark.dart';
 
@@ -286,14 +290,32 @@ class ConnectionErrorScreen extends ConsumerWidget {
         icon: Icons.cloud_off_outlined,
         title: s.serverNotReachable,
         message: '${state.serverUrl}\n\n${errorText(s, state.error)}',
-        action: Row(mainAxisSize: MainAxisSize.min, children: [
-          OutlinedButton(
-              onPressed: () => ref.read(sessionProvider.notifier).logout(),
-              child: Text(s.changeConnection)),
-          const SizedBox(width: 10),
-          FilledButton(
-              onPressed: () => ref.read(sessionProvider.notifier).retry(),
-              child: Text(s.retry)),
+        action: Column(mainAxisSize: MainAxisSize.min, children: [
+          Row(mainAxisSize: MainAxisSize.min, children: [
+            OutlinedButton(
+                onPressed: () => ref.read(sessionProvider.notifier).logout(),
+                child: Text(s.changeConnection)),
+            const SizedBox(width: 10),
+            FilledButton(
+                onPressed: () => ref.read(sessionProvider.notifier).retry(),
+                child: Text(s.retry)),
+          ]),
+          const SizedBox(height: 14),
+          Wrap(spacing: 10, runSpacing: 8, alignment: WrapAlignment.center, children: [
+            if ((ref.watch(offlineDocsProvider).value ?? const []).isNotEmpty)
+              TextButton.icon(
+                onPressed: () => showOfflineScreen(context),
+                icon: const Icon(Icons.offline_pin_outlined, size: 18),
+                label: Text(
+                    '${s.offlineDocuments} (${ref.watch(offlineDocsProvider).value!.length})'),
+              ),
+            for (final u in ref.read(configProvider).otherServers)
+              TextButton.icon(
+                onPressed: () => switchServer(context, ref, u),
+                icon: const Icon(Icons.swap_horiz, size: 18),
+                label: Text(serverLabel(u)),
+              ),
+          ]),
         ]),
       ),
     );

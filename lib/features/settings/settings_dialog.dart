@@ -12,6 +12,7 @@ import '../setup/app_mark.dart';
 import '../shell/update_banner.dart';
 import 'accent_picker.dart';
 import 'desktop_settings.dart';
+import 'offline_settings.dart';
 import 'profile_dialog.dart';
 import '../../l10n/strings_more.dart';
 import 'shortcut_settings.dart';
@@ -257,6 +258,7 @@ class _SettingsDialogState extends ConsumerState<_SettingsDialog> {
                   ]),
                   section(s.notifications, [const DesktopSettings(DesktopPart.notifications)]),
                   section(s.watchFolder, [const DesktopSettings(DesktopPart.watchFolder)]),
+                  section(s.offline, [const OfflineSettings()]),
                   section(s.shortcuts, [
                     const DesktopSettings(DesktopPart.hotkey),
                     const ShortcutSettings(),
@@ -336,6 +338,7 @@ class _SettingsDialogState extends ConsumerState<_SettingsDialog> {
       (Icons.system_update_alt, s.updates),
       (Icons.notifications_outlined, s.notifications),
       (Icons.folder_open_outlined, s.watchFolder),
+      (Icons.offline_pin_outlined, s.offline),
       (Icons.keyboard_outlined, s.shortcuts),
       (Icons.info_outline, s.about),
     ];

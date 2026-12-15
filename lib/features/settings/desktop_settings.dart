@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/platform/desktop.dart';
+import '../../core/platform/tray.dart';
 import '../../design/theme.dart';
 import '../../l10n/strings.dart';
 import '../../l10n/strings_more.dart';
@@ -43,8 +44,12 @@ class DesktopSettings extends ConsumerWidget {
         ]));
 
     return Column(children: [
-      if (part == DesktopPart.notifications)
+      if (part == DesktopPart.notifications) ...[
         labelled(s.notifyDone, s.notifyDoneHint, Switch(value: p.notifyDone, onChanged: n.setNotify)),
+        Divider(height: 1, color: surfaces.hairline),
+        labelled(s.showTray, s.showTrayHint,
+            Switch(value: ref.watch(trayEnabledProvider), onChanged: ref.read(trayEnabledProvider.notifier).set)),
+      ],
       if (part == DesktopPart.watchFolder) ...[
       labelled(
         s.watchFolder,

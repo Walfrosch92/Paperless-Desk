@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/platform/drag_out.dart';
+
 import '../../core/state/documents.dart';
 import '../../core/state/upload_queue.dart';
 import '../../design/theme.dart';
@@ -213,10 +215,12 @@ class _WindowDropZoneState extends ConsumerState<WindowDropZone> {
     final scheme = Theme.of(context).colorScheme;
     ref.listen(uploadQueueProvider, _offerEdit);
     return DropTarget(
-      onDragEntered: (_) => setState(() => _over = true),
+      // Eigenes Herausziehen nicht als Upload behandeln.
+      onDragEntered: (_) => setState(() => _over = !draggingOut),
       onDragExited: (_) => setState(() => _over = false),
       onDragDone: (d) {
         setState(() => _over = false);
+        if (draggingOut) return;
         final paths = d.files.map((f) => f.path).toList();
         if (paths.isEmpty) return;
         if (HardwareKeyboardAlt.pressed) {

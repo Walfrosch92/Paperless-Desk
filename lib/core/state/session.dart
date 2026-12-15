@@ -60,6 +60,33 @@ class SessionNotifier extends AsyncNotifier<SessionState> {
     state = AsyncData(Connected(client));
   }
 
+  /// Zu einem gespeicherten Server wechseln; der bisherige bleibt in der
+  /// Liste. Wirft [ApiException], dann bleibt alles beim Alten.
+  Future<void> switchTo(String url) async {
+    final token = await _config.readOtherToken(url);
+    if (token == null) throw const ApiException(ApiErrorKind.unauthorized);
+    final client = await PaperlessClient.connect(url, token);
+    final oldUrl = _config.serverUrl;
+    final oldToken = await _config.readToken();
+    if (oldUrl != null && oldToken != null) await _config.saveOtherServer(oldUrl, oldToken);
+    await _config.removeOtherServer(url);
+    await _config.saveConnection(url, token);
+    state = AsyncData(Connected(client));
+  }
+
+  /// Weiteren Server hinzufügen und gleich zu ihm wechseln.
+  Future<void> addServer(String url, String token) async {
+    final client = await PaperlessClient.connect(url, token);
+    final oldUrl = _config.serverUrl;
+    final oldToken = await _config.readToken();
+    if (oldUrl != null && oldToken != null && oldUrl != url) {
+      await _config.saveOtherServer(oldUrl, oldToken);
+    }
+    await _config.removeOtherServer(url);
+    await _config.saveConnection(url, token);
+    state = AsyncData(Connected(client));
+  }
+
   Future<void> logout() async {
     await _config.clearConnection();
     state = const AsyncData(NeedsSetup());

@@ -55,21 +55,30 @@ Die App sucht selbst nach Updates und installiert sie auf Wunsch. / The app chec
 
 - 📬 **Posteingang abarbeiten**: Vorschläge von Paperless (Korrespondent, Typ, Tags, Datum) mit einem Klick übernehmen,
   danach **„Aus Posteingang“** – die Posteingangs-Tags werden entfernt
-- 🗂 **Dreispaltig** wie Apple Mail: Seitenleiste · Liste oder Raster · PDF-Vorschau mit Inspektor
-- ✏️ **Metadaten bearbeiten**: Titel, Datum, Korrespondent, Typ, Speicherpfad, Tags, ASN, eigene Felder – Neues direkt anlegen
-- ☑️ **Mehrfachauswahl** (⌘/Strg- und Umschalt-Klick): Tags, Korrespondent, Typ, Speicherpfad, Rechte, E-Mail, ZIP, löschen
-- 🔎 **Volltextsuche** mit Trefferausschnitt, **Befehlspalette** (⌘/Strg+K) und **Filter** (Tags, Korrespondent, Typ,
-  Speicherpfad, Zeitraum, eigene Felder, ASN, Besitzer, ähnliche Dokumente) – **als Ansicht sichern**
+- ⚡ **Posteingang-Modus**: Dokument für Dokument per Tastatur – Vorschläge übernehmen (⌘/Strg+⇧+V),
+  **erledigt & weiter** (⌘/Strg+↵), überspringen (⌘/Strg+→)
+- 🗂 **Dreispaltig** wie Apple Mail: Seitenleiste · Liste, Raster oder Tabelle · PDF-Vorschau mit Inspektor;
+  erneuter Klick auf das offene Dokument schließt die Ansicht
+- ✏️ **Metadaten bearbeiten**: Titel, Datum, Korrespondent, Typ, Speicherpfad, Tags, ASN, eigene Felder – Neues direkt anlegen;
+  **OCR-Inhalt** bearbeiten; bei ungespeicherten Änderungen fragt die App nach (**Speichern** / **Verwerfen**)
+- ☑️ **Mehrfachauswahl** (⌘/Strg- und Umschalt-Klick): Tags, Korrespondent, Typ, Speicherpfad, Rechte, E-Mail, ZIP, löschen –
+  mit Anzeige, wie viele der ausgewählten Dokumente einen Tag oder Korrespondenten schon haben („3 von 5“)
+- 🔎 **Volltextsuche** mit Trefferausschnitt – die **Treffer werden im PDF markiert** (springen mit ‹ ›),
+  **Befehlspalette** (⌘/Strg+K) und **Filter** (Tags, Korrespondent, Typ, Speicherpfad, Zeitraum, eigene Felder, ASN,
+  Besitzer, ähnliche Dokumente) – **als Ansicht sichern**
 - 📊 **Übersicht**: Kennzahlen, Dateitypen, zuletzt hinzugefügt und deine Ansichten
-- 📝 Notizen, OCR-Inhalt, Versionen, technische Angaben und **Änderungsverlauf**
+- 📝 Notizen, Versionen, technische Angaben und **Änderungsverlauf**
+- 🫳 **Herausziehen**: Dokument aus der Liste direkt in Finder/Explorer, Mail oder auf den Schreibtisch ziehen
 
 ### ⬆️ Hochladen
 
-- 📂 Dateien **ins Fenster** oder **aufs Dock-Symbol** (macOS) ziehen, **Rechtsklick → „Zu Paperless hochladen“** (Windows)
+- 📂 Dateien **ins Fenster**, **aufs Dock-Symbol** oder **aufs Menüleisten-Symbol** (macOS) ziehen,
+  **Rechtsklick → „Zu Paperless hochladen“** (Windows-Explorer, macOS-Finder unter *Dienste*)
   oder per Dialog mit Titel, Korrespondent, Typ und Tags
 - ⏳ Die App verfolgt die Verarbeitung in Paperless (live, wenn der Server es zulässt) und meldet Fehler wie Duplikate
 - 🖨 **Direkt scannen** (macOS: Image Capture, Windows: WIA) und **Ordner überwachen** – neue Dateien werden automatisch hochgeladen
 - 🔔 **Mitteilung**, wenn ein Dokument fertig ist – ein Klick öffnet es zum Bearbeiten
+- 📌 **Symbol in Menüleiste bzw. Taskleiste**: Hochladen, Scannen, Suchen und laufende Uploads, ohne das Hauptfenster
 
 ### 🛠 Werkzeuge
 
@@ -78,8 +87,12 @@ Die App sucht selbst nach Updates und installiert sie auf Wunsch. / The app chec
 - 🔐 **Besitzer & Berechtigungen** für Benutzer und Gruppen
 - 🗑 **Papierkorb**: wiederherstellen oder endgültig löschen
 - 🖨 **Drucken** und Dokument **in eigenem Fenster** öffnen
-- 🏷 **Verwaltung**: Tags, Korrespondenten, Dokumenttypen, Speicherpfade, Ansichten und Zusatzfelder – mit automatischer Zuordnung; Anzeige und Spalten je Ansicht
+- 🏷 **Verwaltung**: Tags, Korrespondenten, Dokumenttypen, Speicherpfade, Ansichten und Zusatzfelder – mit automatischer
+  Zuordnung; **mehrere auf einmal löschen oder mit Berechtigungen versehen**; **Speicherpfad an einem Beispieldokument testen**;
+  Anzeige und Spalten je Ansicht
 - ⚙️ **Aufgaben & Protokolle**: Hintergrundaufgaben mit Status und Fehlern, Server-Logs mit Filter
+- ✈️ **Offline lesen**: die zuletzt geöffneten Dokumente (höchstens 20 / 300 MB) und alle als „Offline verfügbar“
+  markierten bleiben ohne Verbindung lesbar
 
 ### ✨ KI (Paperless-ngx 3.0+)
 
@@ -93,6 +106,7 @@ Die App sucht selbst nach Updates und installiert sie auf Wunsch. / The app chec
 - 🔧 **Konfiguration**: OCR, Barcodes, Titel und Logo der Anwendung
 - 👥 **Benutzer & Gruppen** anlegen, bearbeiten, löschen – mit globalen Berechtigungen
 - 🩺 **Systemstatus**: Speicher, Datenbank, Suchindex, Klassifikator, Integritätsprüfung
+- 🆕 **Hinweis auf eine neue Paperless-ngx-Version** des Servers
 
 ### 🪟 Windows
 
@@ -103,9 +117,7 @@ Da das Setup nicht signiert ist, warnt Windows SmartScreen beim ersten Start: **
 ### 🍏 macOS
 
 **Installation:** DMG öffnen, `Paperless Desk` auf `Programme` ziehen, App starten.
-Da die App nicht von Apple notarisiert ist, blockiert macOS den ersten Start. Dann unter
-*Systemeinstellungen → Datenschutz & Sicherheit* auf **„Dennoch öffnen“** klicken – oder im Terminal:
-`xattr -dr com.apple.quarantine "/Applications/Paperless Desk.app"`
+Die App ist mit einer Apple-Developer-ID **signiert und von Apple notarisiert** – sie startet ohne Warnung.
 **Deinstallation:** App in den Papierkorb ziehen.
 
 ### 🌐 Gemeinsamkeiten
@@ -114,9 +126,10 @@ Da die App nicht von Apple notarisiert ist, blockiert macOS den ersten Start. Da
 - 🎨 Designfarbe wie in der Weboberfläche oder frei wählbar; das eigene Logo des Servers erscheint in Seitenleiste und Startseite
 - 🗂 Liste, Raster oder Tabelle; schmale Seitenleiste; Ansichten auf Startseite und Seitenleiste sortierbar
 - 🔒 Anmeldung per API-Token oder Benutzer & Passwort; Einstellungen des PaperlessUploader werden übernommen
+- 🔀 **Mehrere Server** speichern und mit einem Klick wechseln (Menü unten in der Seitenleiste)
 - 👤 **Eigenes Profil**: Name, E-Mail, Kennwort, neues API-Token, Zwei-Faktor-Authentifizierung
 - 🔍 **Globale Suche** über Dokumente, Ansichten, Stammdaten und Admin-Objekte – auch **systemweit per Tastenkürzel** (z. B. ⌃⌥P)
-- ⌨️ Tastenkürzel für alle wichtigen Befehle – frei anpassbar unter *Einstellungen → Tastaturkürzel*
+- ⌨️ Tastenkürzel für alle wichtigen Befehle – frei anpassbar unter *Einstellungen → Tastenkürzel*
 
 ---
 
@@ -126,21 +139,30 @@ Da die App nicht von Apple notarisiert ist, blockiert macOS den ersten Start. Da
 
 - 📬 **Work through your inbox**: apply Paperless suggestions (correspondent, type, tags, date) with one click,
   then **"Out of inbox"** – removes the inbox tags
-- 🗂 **Three panes** like Apple Mail: sidebar · list or grid · PDF preview with inspector
-- ✏️ **Edit metadata**: title, date, correspondent, type, storage path, tags, ASN, custom fields – create new ones inline
-- ☑️ **Multi-select** (⌘/Ctrl and Shift click): tags, correspondent, type, storage path, permissions, email, ZIP, delete
-- 🔎 **Full-text search** with highlights, **command palette** (⌘/Ctrl+K) and **filters** (tags, correspondent, type,
-  storage path, date range, custom fields, ASN, owner, similar documents) – **save as view**
+- ⚡ **Inbox mode**: document by document from the keyboard – apply suggestions (⌘/Ctrl+⇧+V),
+  **done & next** (⌘/Ctrl+↵), skip (⌘/Ctrl+→)
+- 🗂 **Three panes** like Apple Mail: sidebar · list, grid or table · PDF preview with inspector;
+  clicking the open document again closes it
+- ✏️ **Edit metadata**: title, date, correspondent, type, storage path, tags, ASN, custom fields – create new ones inline;
+  edit the **OCR content**; the app asks about unsaved changes (**Save** / **Discard**)
+- ☑️ **Multi-select** (⌘/Ctrl and Shift click): tags, correspondent, type, storage path, permissions, email, ZIP, delete –
+  showing how many of the selected documents already have a tag or correspondent ("3 of 5")
+- 🔎 **Full-text search** with highlights – **matches are highlighted in the PDF** (jump with ‹ ›),
+  **command palette** (⌘/Ctrl+K) and **filters** (tags, correspondent, type, storage path, date range, custom fields, ASN,
+  owner, similar documents) – **save as view**
 - 📊 **Dashboard**: statistics, file types, recently added and your views
-- 📝 Notes, OCR content, versions, technical details and **history**
+- 📝 Notes, versions, technical details and **history**
+- 🫳 **Drag out**: drag a document from the list straight into Finder/Explorer, Mail or onto the desktop
 
 ### ⬆️ Upload
 
-- 📂 Drop files **into the window** or **onto the Dock icon** (macOS), **right-click → "Upload to Paperless"** (Windows)
+- 📂 Drop files **into the window**, **onto the Dock icon** or **onto the menu bar icon** (macOS),
+  **right-click → "Upload to Paperless"** (Windows Explorer, macOS Finder under *Services*)
   or use the dialog with title, correspondent, type and tags
 - ⏳ The app follows processing in Paperless (live when the server allows it) and reports errors such as duplicates
 - 🖨 **Scan directly** (macOS: Image Capture, Windows: WIA) and **watch a folder** – new files are uploaded automatically
 - 🔔 **Notification** when a document is ready – one click opens it for editing
+- 📌 **Menu bar / taskbar icon**: upload, scan, search and running uploads without the main window
 
 ### 🛠 Tools
 
@@ -149,8 +171,12 @@ Da die App nicht von Apple notarisiert ist, blockiert macOS den ersten Start. Da
 - 🔐 **Owner & permissions** for users and groups
 - 🗑 **Trash**: restore or delete permanently
 - 🖨 **Print** and open a document **in its own window**
-- 🏷 **Manage**: tags, correspondents, document types, storage paths, views and custom fields – with automatic matching; display and columns per view
+- 🏷 **Manage**: tags, correspondents, document types, storage paths, views and custom fields – with automatic matching;
+  **delete several at once or set their permissions**; **test a storage path on a sample document**;
+  display and columns per view
 - ⚙️ **Tasks & logs**: background tasks with status and errors, server logs with filter
+- ✈️ **Read offline**: recently opened documents (at most 20 / 300 MB) and all marked "Keep available offline"
+  stay readable without a connection
 
 ### ✨ AI (Paperless-ngx 3.0+)
 
@@ -164,6 +190,7 @@ Da die App nicht von Apple notarisiert ist, blockiert macOS den ersten Start. Da
 - 🔧 **Configuration**: OCR, barcodes, application title and logo
 - 👥 **Users & groups**: create, edit, delete – with global permissions
 - 🩺 **System status**: storage, database, search index, classifier, sanity checker
+- 🆕 **Notice about a new Paperless-ngx version** for the server
 
 ### 🪟 Windows
 
@@ -174,9 +201,7 @@ The setup is not signed, so Windows SmartScreen warns on first launch: **"More i
 ### 🍏 macOS
 
 **Installation:** Open the DMG, drag `Paperless Desk` onto `Applications`, launch the app.
-The app is not notarized by Apple, so macOS blocks the first launch. Click **"Open Anyway"** under
-*System Settings → Privacy & Security* – or run in Terminal:
-`xattr -dr com.apple.quarantine "/Applications/Paperless Desk.app"`
+The app is **signed with an Apple Developer ID and notarized by Apple** – it launches without warnings.
 **Uninstall:** drag the app to the Trash.
 
 ### 🌐 Shared Features
@@ -185,6 +210,7 @@ The app is not notarized by Apple, so macOS blocks the first launch. Click **"Op
 - 🎨 Theme color from the web UI or your own; the server's custom logo is shown in the sidebar and on the dashboard
 - 🗂 List, grid or table; slim sidebar; sortable views on dashboard and sidebar
 - 🔒 Sign in with API token or username & password; PaperlessUploader settings are picked up
+- 🔀 **Several servers**: save them and switch with one click (menu at the bottom of the sidebar)
 - 👤 **Your profile**: name, email, password, new API token, two-factor authentication
 - 🔍 **Global search** across documents, views, metadata and admin objects – also **system-wide via hotkey** (e.g. ⌃⌥P)
 - ⌨️ Keyboard shortcuts for all main commands – fully customizable under *Settings → Keyboard shortcuts*

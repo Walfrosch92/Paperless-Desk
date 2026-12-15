@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/platform/drag_out.dart';
+
 import '../../core/api/document_query.dart';
 import '../../core/api/models.dart';
 import '../../core/state/documents.dart';
@@ -132,10 +134,13 @@ class DocumentTable extends ConsumerWidget {
                         ? surfaces.selection
                         : (i.isOdd ? surfaces.canvas.withValues(alpha: 0.45) : Colors.transparent),
                     borderRadius: BorderRadius.circular(6),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(6),
-                      onTap: () => onTap(d.id),
-                      child: Row(children: [for (final col in cols) cellFor(col, d, fg)]),
+                    child: DocDragOut(
+                      doc: d,
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(6),
+                        onTap: () => onTap(d.id),
+                        child: Row(children: [for (final col in cols) cellFor(col, d, fg)]),
+                      ),
                     ),
                   ),
                 );
