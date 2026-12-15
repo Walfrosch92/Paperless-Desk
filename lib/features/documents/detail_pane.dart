@@ -509,13 +509,7 @@ class _Inspector extends ConsumerWidget {
               children: [
                 MetadataEditor(doc: doc),
                 _NotesTab(docId: doc.id),
-                SingleChildScrollView(
-                  padding: const EdgeInsets.all(16),
-                  child: SelectableText(
-                    doc.content.isEmpty ? s.noContent : doc.content,
-                    style: const TextStyle(fontSize: 12.5, height: 1.5),
-                  ),
-                ),
+                _ContentTab(doc: doc),
                 DocumentInfoTab(doc: doc),
                 if (ai) ChatPanel(documentId: doc.id, compact: true),
               ],
@@ -900,6 +894,107 @@ class BulkPanel extends ConsumerWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Inhalt (OCR-Text) anzeigen und bearbeiten – Paperless sucht in diesem Text.
+class _ContentTab extends ConsumerStatefulWidget {
+  final Document doc;
+  const _ContentTab({required this.doc});
+
+  @override
+  ConsumerState<_ContentTab> createState() => _ContentTabState();
+}
+
+class _ContentTabState extends ConsumerState<_ContentTab> {
+  TextEditingController? _edit;
+  bool _saving = false;
+
+  @override
+  void didUpdateWidget(covariant _ContentTab old) {
+    super.didUpdateWidget(old);
+    if (old.doc.id != widget.doc.id) _cancel();
+  }
+
+  @override
+  void dispose() {
+    _edit?.dispose();
+    super.dispose();
+  }
+
+  void _cancel() {
+    _edit?.dispose();
+    _edit = null;
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _save() async {
+    final s = context.s;
+    final text = _edit!.text;
+    if (text == widget.doc.content) return _cancel();
+    setState(() => _saving = true);
+    try {
+      final updated = await ref.read(clientProvider).updateDocument(widget.doc.id, {'content': text});
+      if (!mounted) return;
+      DocumentActions(context, ref).applyUpdated(updated);
+      showMessage(context, s.saved);
+      _cancel();
+    } catch (e) {
+      if (mounted) showMessage(context, errorText(s, e), error: true);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.s;
+    final edit = _edit;
+    final style = const TextStyle(fontSize: 12.5, height: 1.5);
+    if (edit == null) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 8, 0),
+          child: Row(children: [
+            const Spacer(),
+            TextButton.icon(
+              onPressed: () => setState(() => _edit = TextEditingController(text: widget.doc.content)),
+              icon: const Icon(Icons.edit_outlined, size: 16),
+              label: Text(s.editContent),
+            ),
+          ]),
+        ),
+        Expanded(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+            child: SelectableText(widget.doc.content.isEmpty ? s.noContent : widget.doc.content, style: style),
+          ),
+        ),
+      ]);
+    }
+    return Padding(
+      padding: const EdgeInsets.all(12),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(s.editContentHint, style: Theme.of(context).textTheme.bodySmall),
+        const SizedBox(height: 8),
+        Expanded(
+          child: TextField(
+            controller: edit,
+            autofocus: true,
+            maxLines: null,
+            expands: true,
+            textAlignVertical: TextAlignVertical.top,
+            style: style,
+          ),
+        ),
+        const SizedBox(height: 10),
+        Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+          TextButton(onPressed: _saving ? null : _cancel, child: Text(s.cancel)),
+          const SizedBox(width: 8),
+          FilledButton(onPressed: _saving ? null : _save, child: Text(s.save)),
+        ]),
+      ]),
     );
   }
 }

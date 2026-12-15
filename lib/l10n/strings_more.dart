@@ -174,6 +174,11 @@ extension MoreStrings on S {
   String docAddedElsewhere(String name) =>
       _t('Neues Dokument: „$name“', 'New document: "$name"');
 
+  String get editContent => _t('Bearbeiten', 'Edit');
+  String get editContentHint => _t(
+      'Der Inhalt ist der erkannte Text des Dokuments – Paperless durchsucht ihn bei der Volltextsuche.',
+      'The content is the recognized text of the document – Paperless uses it for full-text search.');
+
   String get desktopFeatures => _t('Desktop-Funktionen', 'Desktop features');
 
   // --- Benachrichtigungen ---------------------------------------------------------
