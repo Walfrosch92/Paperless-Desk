@@ -435,7 +435,10 @@ class DocumentPreview extends ConsumerWidget {
     return PdfViewer.uri(
       Uri.parse(url),
       key: key,
-      headers: client.imageHeaders,
+      // Kein Zwischenspeicher von pdfrx: nach Änderungen am Dokument (z. B.
+      // Speicherpfad) liefert der Server „304“ mit anderem ETag – pdfrx bricht
+      // dann mit „ETag does not match“ ab. Offline-Kopien verwaltet die App selbst.
+      headers: {...client.imageHeaders, 'Cache-Control': 'no-store'},
       controller: extra?.controller,
       params: PdfViewerParams(
         onViewerReady: extra?.onReady,
