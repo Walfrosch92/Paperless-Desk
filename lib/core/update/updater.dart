@@ -5,7 +5,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 
 import '../app_info.dart';
 
-/// Update-Prüfung über GitHub-Releases (Repo öffentlich, kein Schlüssel).
+/// Update-Prüfung über GitHub-Releases (nur bei öffentlichem Repo möglich).
 class UpdateInfo {
   final String latest;
   final String notes;
@@ -42,6 +42,11 @@ bool isNewer(String candidate, String current) {
   return false;
 }
 
+/// GitHub gibt keine Releases heraus – das Repository ist privat.
+class UpdatesUnavailable implements Exception {
+  const UpdatesUnavailable();
+}
+
 class Updater {
   static String get releasesPage =>
       'https://github.com/${AppInfo.repo}/releases/latest';
@@ -52,10 +57,13 @@ class Updater {
   static String get _asset =>
       Platform.isWindows ? AppInfo.windowsAsset : AppInfo.macAsset;
 
-  /// null = aktuell. Wirft bei Verbindungsfehlern.
+  /// null = aktuell. Wirft [UpdatesUnavailable], wenn GitHub die Releases
+  /// nicht herausgibt (privates Repo), sonst bei Verbindungsfehlern.
   static Future<UpdateInfo?> check() async {
     final current = await currentVersion();
-    final r = await Dio(
+    final Response r;
+    try {
+      r = await Dio(
       BaseOptions(
         connectTimeout: const Duration(seconds: 8),
         receiveTimeout: const Duration(seconds: 8),
@@ -65,6 +73,10 @@ class Updater {
         },
       ),
     ).get('https://api.github.com/repos/${AppInfo.repo}/releases/latest');
+    } on DioException catch (e) {
+      if (e.response?.statusCode == 404) throw const UpdatesUnavailable();
+      rethrow;
+    }
     final d = r.data as Map;
     final tag = '${d['tag_name'] ?? ''}';
     if (!isNewer(tag, current)) return null;

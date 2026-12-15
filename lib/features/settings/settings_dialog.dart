@@ -50,6 +50,8 @@ class _SettingsDialogState extends ConsumerState<_SettingsDialog> {
         ref.read(updateProvider.notifier).set(info);
         await showUpdateDialog(context, info);
       }
+    } on UpdatesUnavailable {
+      if (mounted) showMessage(context, s.updatesUnavailable, error: true);
     } catch (e) {
       if (mounted) showMessage(context, s.updateCheckFailed, error: true);
     } finally {

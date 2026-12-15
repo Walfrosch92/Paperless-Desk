@@ -22,9 +22,14 @@ class ConfigStore {
   final SharedPreferences _prefs;
   final _TokenStore _tokens;
 
-  static Future<ConfigStore> open() async {
+  /// [test]: eigener Speicherbereich für die automatischen Tests – sie dürfen
+  /// die echten Einstellungen und die Anmeldung nie anfassen.
+  static Future<ConfigStore> open({bool test = false}) async {
+    if (test) SharedPreferences.setPrefix('flutter.test.');
     final prefs = await SharedPreferences.getInstance();
-    final tokens = Platform.isMacOS ? _FileTokenStore() : _SecureTokenStore();
+    final tokens = Platform.isMacOS
+        ? _FileTokenStore(test ? 'token-test' : 'token')
+        : _SecureTokenStore(test ? 'token-test' : null);
     return ConfigStore._(prefs, tokens);
   }
 
@@ -156,7 +161,8 @@ abstract class _TokenStore {
 }
 
 class _SecureTokenStore implements _TokenStore {
-  static const _key = 'paperless_token';
+  _SecureTokenStore(String? key) : _key = key ?? 'paperless_token';
+  final String _key;
   final _storage = const FlutterSecureStorage();
 
   @override
@@ -168,10 +174,13 @@ class _SecureTokenStore implements _TokenStore {
 }
 
 class _FileTokenStore implements _TokenStore {
+  _FileTokenStore(this._name);
+  final String _name;
+
   Future<File> _file() async {
     final dir = await getApplicationSupportDirectory();
     await dir.create(recursive: true);
-    return File('${dir.path}/token');
+    return File('${dir.path}/$_name');
   }
 
   @override

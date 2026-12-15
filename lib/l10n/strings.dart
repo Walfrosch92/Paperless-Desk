@@ -214,6 +214,9 @@ class S {
   String get checkForUpdates => _('Nach Updates suchen', 'Check for updates');
   String upToDate(String v) => _('$v ist die neueste Version.', '$v is the latest version.');
   String get updateCheckFailed => _('Update-Prüfung fehlgeschlagen.', 'Update check failed.');
+  String get updatesUnavailable => _(
+      'Update-Prüfung nicht möglich: Das GitHub-Repository ist privat. Neue Versionen bitte von der Release-Seite laden.',
+      'Update check not possible: the GitHub repository is private. Please download new versions from the releases page.');
   String get shortcuts => _('Tastenkürzel', 'Keyboard shortcuts');
   String get scPalette => _('Befehlspalette', 'Command palette');
   String get scSearch => _('Suchen', 'Search');

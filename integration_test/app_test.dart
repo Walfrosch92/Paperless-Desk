@@ -54,7 +54,7 @@ void main() {
 
   testWidgets('Einrichtung, Posteingang, Bearbeiten, Upload', (tester) async {
     await initializeDateFormatting();
-    final config = await ConfigStore.open();
+    final config = await ConfigStore.open(test: true);
     await config.resetAll();
     await config.setLanguage('de');
     final container = ProviderContainer(
