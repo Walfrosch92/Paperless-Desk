@@ -373,6 +373,11 @@ class SelectionNotifier extends Notifier<Selection> {
       state = Selection(next, id);
       return;
     }
+    // Erneuter Klick auf das einzige ausgewählte Dokument schließt die Ansicht.
+    if (state.ids.length == 1 && state.ids.contains(id)) {
+      clear();
+      return;
+    }
     only(id);
   }
 
