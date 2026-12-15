@@ -21,6 +21,7 @@ import '../documents/detail_pane.dart';
 import '../documents/document_actions.dart';
 import '../documents/document_list.dart';
 import '../documents/metadata_editor.dart';
+import '../documents/unsaved_changes.dart';
 import '../search/command_palette.dart';
 import '../settings/settings_dialog.dart';
 import '../upload/upload_actions.dart';
@@ -63,6 +64,14 @@ class _ShellState extends ConsumerState<Shell> {
     super.dispose();
   }
 
+  /// Dokument wechseln/schließen – bei ungespeicherten Änderungen erst fragen.
+  void _guarded(VoidCallback change) {
+    if (UnsavedChanges.instance.dirty.isEmpty) return change();
+    confirmLeaveDocument(context).then((ok) {
+      if (ok && mounted) change();
+    });
+  }
+
   KeyEventResult _onKey(FocusNode _, KeyEvent e) {
     if (e is! KeyDownEvent && e is! KeyRepeatEvent)
       return KeyEventResult.ignored;
@@ -102,9 +111,9 @@ class _ShellState extends ConsumerState<Shell> {
           if (typing) return KeyEventResult.ignored;
           selection.selectAll();
         case ShortcutAction.next:
-          selection.move(1);
+          _guarded(() => selection.move(1));
         case ShortcutAction.previous:
-          selection.move(-1);
+          _guarded(() => selection.move(-1));
         case ShortcutAction.markDone:
           if (sel.ids.isEmpty) return KeyEventResult.ignored;
           DocumentActions(context, ref).markDone(sel.ids.toList());
@@ -123,15 +132,15 @@ class _ShellState extends ConsumerState<Shell> {
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.arrowDown) {
-      selection.move(1);
+      _guarded(() => selection.move(1));
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.arrowUp) {
-      selection.move(-1);
+      _guarded(() => selection.move(-1));
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.escape && sel.ids.isNotEmpty) {
-      selection.clear();
+      _guarded(selection.clear);
       return KeyEventResult.handled;
     }
     return KeyEventResult.ignored;
@@ -192,8 +201,8 @@ class _ShellState extends ConsumerState<Shell> {
                     Expanded(
                       child: hasSelection
                           ? DetailPane(
-                              onBack: () =>
-                                  ref.read(selectionProvider.notifier).clear(),
+                              onBack: () => _guarded(
+                                  ref.read(selectionProvider.notifier).clear),
                             )
                           : const DocumentListPane(),
                     ),

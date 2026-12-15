@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:flutter/painting.dart' show decodeImageFromList;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../api/document_query.dart';
@@ -93,6 +94,29 @@ final serverLogoProvider = FutureProvider<(Uint8List, bool)?>((ref) async {
   return ref.watch(clientProvider).appLogo();
 });
 
+
+/// Seitenverhältnis (Breite/Höhe) des Server-Logos – breite Logos enthalten
+/// meist schon den Namen, dann zeigt die Seitenleiste keinen Titel daneben.
+final serverLogoAspectProvider = FutureProvider<double?>((ref) async {
+  final logo = await ref.watch(serverLogoProvider.future);
+  if (logo == null) return null;
+  final (bytes, svg) = logo;
+  try {
+    if (svg) {
+      final text = String.fromCharCodes(bytes.take(4000));
+      final vb = RegExp(r'viewBox="\s*[-\d.]+[\s,]+[-\d.]+[\s,]+([\d.]+)[\s,]+([\d.]+)').firstMatch(text);
+      if (vb != null) return double.parse(vb.group(1)!) / double.parse(vb.group(2)!);
+      final w = RegExp(r'\swidth="([\d.]+)').firstMatch(text);
+      final h = RegExp(r'\sheight="([\d.]+)').firstMatch(text);
+      if (w != null && h != null) return double.parse(w.group(1)!) / double.parse(h.group(1)!);
+      return 1;
+    }
+    final img = await decodeImageFromList(bytes);
+    return img.width / img.height;
+  } catch (_) {
+    return 1;
+  }
+});
 
 /// Reihenfolge der Ansichten ('dashboard' | 'sidebar') – wie in der Weboberfläche.
 final viewOrderProvider = FutureProvider.family<List<int>, String>(

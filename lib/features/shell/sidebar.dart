@@ -19,6 +19,7 @@ import '../upload/upload_actions.dart';
 import '../upload/upload_status.dart';
 import 'update_banner.dart';
 import '../../shared/server_logo.dart';
+import '../setup/app_mark.dart';
 import '../dashboard/dashboard_page.dart' show showReorderViews;
 
 class Sidebar extends ConsumerStatefulWidget {
@@ -90,12 +91,13 @@ class _SidebarState extends ConsumerState<Sidebar> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SizedBox(height: kTitlebarInset),
-          const ServerLogo(height: 34, padding: EdgeInsets.fromLTRB(16, 8, 16, 2)),
+          const _SidebarHeader(),
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
+            padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
             child: Row(children: [
               Expanded(
                 child: FilledButton.icon(
+                  style: FilledButton.styleFrom(minimumSize: const Size(0, 40)),
                   onPressed: () => pickAndUpload(context, ref),
                   icon: const Icon(Icons.upload_file_outlined, size: 18),
                   label: Text(s.upload),
@@ -107,6 +109,7 @@ class _SidebarState extends ConsumerState<Sidebar> {
                 child: FilledButton.tonal(
                   style: FilledButton.styleFrom(
                     minimumSize: const Size(44, 40),
+                    maximumSize: const Size(44, 40),
                     padding: EdgeInsets.zero,
                   ),
                   onPressed: () => scanAndUpload(context, ref),
@@ -625,7 +628,11 @@ class _SlimSidebar extends ConsumerWidget {
       color: surfaces.sidebar,
       child: Column(children: [
         SizedBox(height: kTitlebarInset),
-        const SizedBox(height: 8),
+        // Eingeklappt: ganz oben nur das Logo.
+        const Padding(
+          padding: EdgeInsets.only(top: 4, bottom: 12),
+          child: _LogoMark(size: 32),
+        ),
         Tooltip(
           message: s.upload,
           child: IconButton.filled(
@@ -652,5 +659,61 @@ class _SlimSidebar extends ConsumerWidget {
         const SizedBox(height: 6),
       ]),
     );
+  }
+}
+
+
+/// Kopf der Seitenleiste: Logo und Name in einer Zeile.
+/// Eigenes Server-Logo (falls vorhanden), sonst das App-Symbol; breite Logos
+/// mit Schriftzug stehen allein, schmale bekommen den Titel daneben.
+class _SidebarHeader extends ConsumerWidget {
+  const _SidebarHeader();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final logo = ref.watch(serverLogoProvider).value;
+    final aspect = ref.watch(serverLogoAspectProvider).value ?? 1;
+    final title = ref.watch(clientProvider).appTitle ?? 'Paperless Desk';
+    final wide = logo != null && aspect > 1.8;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 6, 12, 12),
+      child: SizedBox(
+        height: 36,
+        child: wide
+            ? const ServerLogo(height: 34)
+            : Row(children: [
+                const _LogoMark(size: 32),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, letterSpacing: -0.1),
+                  ),
+                ),
+              ]),
+      ),
+    );
+  }
+}
+
+
+/// Quadratisches Logo: eigenes Server-Logo (wenn nicht breit), sonst App-Symbol.
+class _LogoMark extends ConsumerWidget {
+  final double size;
+  const _LogoMark({required this.size});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final logo = ref.watch(serverLogoProvider).value;
+    final aspect = ref.watch(serverLogoAspectProvider).value ?? 1;
+    if (logo != null && aspect <= 1.8) {
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(size / 4),
+        child: ServerLogo(height: size, maxWidth: size * 1.8),
+      );
+    }
+    return AppMark(size: size, brightness: Theme.of(context).brightness);
   }
 }

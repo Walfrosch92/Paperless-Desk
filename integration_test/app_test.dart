@@ -491,8 +491,8 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Speichern'));
     await settle(tester, 1500);
     // Desktop-Funktionen
-    await settingsPage('Desktop-Funktionen');
-    expect(find.text('Ordner überwachen'), findsOneWidget);
+    await settingsPage('Ordner überwachen');
+    expect(find.textContaining('Scanner-Zielordner'), findsOneWidget);
     await snap(tester, '51_desktop_settings');
     // Designfarbe wie Weboberfläche (Mock: Blau), Logo-Schalter sichtbar
     await settingsPage('Erscheinungsbild');

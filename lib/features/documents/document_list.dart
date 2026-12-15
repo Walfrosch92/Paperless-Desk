@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'document_table.dart';
+import 'unsaved_changes.dart';
 import '../../l10n/strings_more.dart';
 
 import '../../core/api/document_query.dart';
@@ -265,7 +266,7 @@ class _DocumentListPaneState extends ConsumerState<DocumentListPane> {
                     docs: d.items,
                     loadingMore: d.loadingMore,
                     scroll: _scroll,
-                    onTap: (id) => _onDocTap(ref, id),
+                    onTap: (id) => _onDocTap(context, ref, id),
                     fields: view?.displayFields,
                   ),
                 _ => _List(docs: d.items, loadingMore: d.loadingMore, scroll: _scroll),
@@ -324,11 +325,13 @@ class _SortMenu extends ConsumerWidget {
   }
 }
 
-void _onDocTap(WidgetRef ref, int id) {
+Future<void> _onDocTap(BuildContext context, WidgetRef ref, int id) async {
   shellFocus.requestFocus();
   final k = HardwareKeyboard.instance;
-  ref.read(selectionProvider.notifier).click(id,
-      toggle: isPrimaryModifierPressed(), range: k.isShiftPressed);
+  final toggle = isPrimaryModifierPressed(), range = k.isShiftPressed;
+  // Ungespeicherte Änderungen? Erst fragen (Speichern/Verwerfen).
+  if (!await confirmLeaveDocument(context)) return;
+  ref.read(selectionProvider.notifier).click(id, toggle: toggle, range: range);
 }
 
 class _List extends ConsumerWidget {
@@ -358,7 +361,7 @@ class _List extends ConsumerWidget {
           return DocumentRow(
             doc: d,
             selected: sel.ids.contains(d.id),
-            onTap: () => _onDocTap(ref, d.id),
+            onTap: () => _onDocTap(context, ref, d.id),
           );
         },
       ),
@@ -508,7 +511,7 @@ class _Grid extends ConsumerWidget {
           final corr = d.correspondent != null ? meta.correspondents[d.correspondent]?.name : null;
           return InkWell(
             borderRadius: BorderRadius.circular(kRadius),
-            onTap: () => _onDocTap(ref, d.id),
+            onTap: () => _onDocTap(context, ref, d.id),
             child: Container(
               padding: const EdgeInsets.all(6),
               decoration: BoxDecoration(

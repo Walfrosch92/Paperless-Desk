@@ -11,8 +11,12 @@ import '../../l10n/strings_more.dart';
 
 /// Einstellungen der Desktop-Funktionen: Mitteilungen, überwachter Ordner,
 /// systemweites Tastenkürzel für die Schnellsuche.
+enum DesktopPart { notifications, watchFolder, hotkey }
+
 class DesktopSettings extends ConsumerWidget {
-  const DesktopSettings({super.key});
+  /// Welcher Teil – jeder hat in den Einstellungen eine eigene Seite.
+  final DesktopPart part;
+  const DesktopSettings(this.part, {super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -39,8 +43,9 @@ class DesktopSettings extends ConsumerWidget {
         ]));
 
     return Column(children: [
-      labelled(s.notifyDone, s.notifyDoneHint, Switch(value: p.notifyDone, onChanged: n.setNotify)),
-      Divider(height: 1, color: surfaces.hairline),
+      if (part == DesktopPart.notifications)
+        labelled(s.notifyDone, s.notifyDoneHint, Switch(value: p.notifyDone, onChanged: n.setNotify)),
+      if (part == DesktopPart.watchFolder) ...[
       labelled(
         s.watchFolder,
         s.watchFolderHint,
@@ -83,8 +88,8 @@ class DesktopSettings extends ConsumerWidget {
             onSelectionChanged: (v) => n.setWatchAfter(v.first),
           ),
         ])),
-      if (Platform.isMacOS || Platform.isWindows) ...[
-        Divider(height: 1, color: surfaces.hairline),
+      ],
+      if (part == DesktopPart.hotkey && (Platform.isMacOS || Platform.isWindows))
         labelled(
           s.quickSearch,
           s.quickSearchHint,
@@ -97,7 +102,6 @@ class DesktopSettings extends ConsumerWidget {
             onChanged: (v) => n.setHotkey(v ?? ''),
           ),
         ),
-      ],
     ]);
   }
 }

@@ -31,6 +31,9 @@ class _SettingsDialogState extends ConsumerState<_SettingsDialog> {
   bool _checking = false;
   int _page = 0;
 
+  /// Ergebnis der letzten Update-Suche: (Text, istFehler).
+  (String, bool)? _updateStatus;
+
   @override
   void initState() {
     super.initState();
@@ -46,15 +49,17 @@ class _SettingsDialogState extends ConsumerState<_SettingsDialog> {
       final info = await Updater.check();
       if (!mounted) return;
       if (info == null) {
-        showMessage(context, s.upToDate(_version));
+        setState(() => _updateStatus = (s.upToDate(_version), false));
       } else {
+        setState(() => _updateStatus = null);
         ref.read(updateProvider.notifier).set(info);
         await showUpdateDialog(context, info);
       }
     } on UpdatesUnavailable {
-      if (mounted) showMessage(context, s.updatesUnavailable, error: true);
+      // Ergebnis direkt im Dialog – eine Snackbar läge dahinter im Hauptfenster.
+      if (mounted) setState(() => _updateStatus = (s.updatesUnavailable, true));
     } catch (e) {
-      if (mounted) showMessage(context, s.updateCheckFailed, error: true);
+      if (mounted) setState(() => _updateStatus = (s.updateCheckFailed, true));
     } finally {
       if (mounted) setState(() => _checking = false);
     }
@@ -238,9 +243,24 @@ class _SettingsDialogState extends ConsumerState<_SettingsDialog> {
                             : Text(s.checkForUpdates),
                       ),
                     ),
+                    if (_updateStatus case (final msg, final isError))
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+                        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Icon(isError ? Icons.error_outline : Icons.check_circle_outline,
+                              size: 18,
+                              color: isError ? Theme.of(context).colorScheme.error : Colors.green.shade600),
+                          const SizedBox(width: 10),
+                          Expanded(child: Text(msg, style: const TextStyle(fontSize: 12.5))),
+                        ]),
+                      ),
                   ]),
-                  section(s.desktopFeatures, [const DesktopSettings()]),
-                  section(s.shortcuts, [const ShortcutSettings()]),
+                  section(s.notifications, [const DesktopSettings(DesktopPart.notifications)]),
+                  section(s.watchFolder, [const DesktopSettings(DesktopPart.watchFolder)]),
+                  section(s.shortcuts, [
+                    const DesktopSettings(DesktopPart.hotkey),
+                    const ShortcutSettings(),
+                  ]),
                   section(s.about, [
                     Padding(
                       padding: const EdgeInsets.all(14),
@@ -314,7 +334,8 @@ class _SettingsDialogState extends ConsumerState<_SettingsDialog> {
       (Icons.link, s.connection),
       (Icons.palette_outlined, s.appearance),
       (Icons.system_update_alt, s.updates),
-      (Icons.desktop_mac_outlined, s.desktopFeatures),
+      (Icons.notifications_outlined, s.notifications),
+      (Icons.folder_open_outlined, s.watchFolder),
       (Icons.keyboard_outlined, s.shortcuts),
       (Icons.info_outline, s.about),
     ];

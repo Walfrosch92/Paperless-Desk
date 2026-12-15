@@ -14,6 +14,7 @@ import '../../l10n/strings.dart';
 import '../../shared/pickers.dart';
 import '../../shared/widgets.dart';
 import 'document_actions.dart';
+import 'unsaved_changes.dart';
 
 /// Speichern per ⌘/Strg+S – die Detailansicht ruft das auf.
 final saveMetadataIntent = ValueNotifier<int>(0);
@@ -55,7 +56,16 @@ class _MetadataEditorState extends ConsumerState<MetadataEditor>
     _asn = TextEditingController();
     _load(widget.doc);
     saveMetadataIntent.addListener(_onSaveIntent);
+    UnsavedChanges.instance.add(_pending);
   }
+
+  late final _pending = PendingEdit(
+    isDirty: () => mounted && _dirty,
+    save: _save,
+    discard: () {
+      if (mounted) setState(() => _load(widget.doc));
+    },
+  );
 
   @override
   void didUpdateWidget(MetadataEditor old) {
@@ -69,6 +79,7 @@ class _MetadataEditorState extends ConsumerState<MetadataEditor>
   @override
   void dispose() {
     saveMetadataIntent.removeListener(_onSaveIntent);
+    UnsavedChanges.instance.remove(_pending);
     _title.dispose();
     _asn.dispose();
     super.dispose();
@@ -113,7 +124,8 @@ class _MetadataEditorState extends ConsumerState<MetadataEditor>
     return true;
   }
 
-  Future<void> _save() async {
+  /// true = gespeichert (oder nichts zu speichern).
+  Future<bool> _save() async {
     final s = context.s;
     final d = widget.doc;
     final patch = <String, dynamic>{};
@@ -134,15 +146,17 @@ class _MetadataEditorState extends ConsumerState<MetadataEditor>
     if (!_sameFields(_fields, d.customFields)) {
       patch['custom_fields'] = _fields.map((f) => f.toJson()).toList();
     }
-    if (patch.isEmpty) return;
+    if (patch.isEmpty) return true;
     setState(() => _saving = true);
     try {
       final updated = await ref.read(clientProvider).updateDocument(d.id, patch);
-      if (!mounted) return;
+      if (!mounted) return true;
       DocumentActions(context, ref).applyUpdated(updated);
       showMessage(context, s.saved);
+      return true;
     } catch (e) {
       if (mounted) showMessage(context, errorText(s, e), error: true);
+      return false;
     } finally {
       if (mounted) setState(() => _saving = false);
     }

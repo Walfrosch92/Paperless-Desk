@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/platform/desktop.dart';
 import '../../l10n/strings_more.dart';
+import 'unsaved_changes.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 import '../../core/api/models.dart';
@@ -911,6 +912,18 @@ class _ContentTabState extends ConsumerState<_ContentTab> {
   TextEditingController? _edit;
   bool _saving = false;
 
+  late final _pending = PendingEdit(
+    isDirty: () => _edit != null && _edit!.text != widget.doc.content,
+    save: _save,
+    discard: _cancel,
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    UnsavedChanges.instance.add(_pending);
+  }
+
   @override
   void didUpdateWidget(covariant _ContentTab old) {
     super.didUpdateWidget(old);
@@ -919,6 +932,7 @@ class _ContentTabState extends ConsumerState<_ContentTab> {
 
   @override
   void dispose() {
+    UnsavedChanges.instance.remove(_pending);
     _edit?.dispose();
     super.dispose();
   }
@@ -929,19 +943,24 @@ class _ContentTabState extends ConsumerState<_ContentTab> {
     if (mounted) setState(() {});
   }
 
-  Future<void> _save() async {
+  Future<bool> _save() async {
     final s = context.s;
     final text = _edit!.text;
-    if (text == widget.doc.content) return _cancel();
+    if (text == widget.doc.content) {
+      _cancel();
+      return true;
+    }
     setState(() => _saving = true);
     try {
       final updated = await ref.read(clientProvider).updateDocument(widget.doc.id, {'content': text});
-      if (!mounted) return;
+      if (!mounted) return true;
       DocumentActions(context, ref).applyUpdated(updated);
       showMessage(context, s.saved);
       _cancel();
+      return true;
     } catch (e) {
       if (mounted) showMessage(context, errorText(s, e), error: true);
+      return false;
     } finally {
       if (mounted) setState(() => _saving = false);
     }

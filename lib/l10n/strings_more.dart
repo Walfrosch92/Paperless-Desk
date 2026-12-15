@@ -174,6 +174,11 @@ extension MoreStrings on S {
   String docAddedElsewhere(String name) =>
       _t('Neues Dokument: „$name“', 'New document: "$name"');
 
+  String get unsavedTitle => _t('Ungespeicherte Änderungen', 'Unsaved changes');
+  String get unsavedMessage => _t(
+      'Dieses Dokument hat ungespeicherte Änderungen. Möchtest du sie speichern?',
+      'This document has unsaved changes. Do you want to save them?');
+  String get discard => _t('Verwerfen', 'Discard');
   String get editContent => _t('Bearbeiten', 'Edit');
   String get editContentHint => _t(
       'Der Inhalt ist der erkannte Text des Dokuments – Paperless durchsucht ihn bei der Volltextsuche.',

@@ -29,7 +29,8 @@ class ServerLogo extends ConsumerWidget {
       padding: padding,
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: maxWidth ?? double.infinity, maxHeight: height),
-        child: Align(alignment: Alignment.centerLeft, child: image),
+        // widthFactor: nur so breit wie das Logo selbst – kein Leerraum daneben.
+        child: Align(alignment: Alignment.centerLeft, widthFactor: 1, heightFactor: 1, child: image),
       ),
     );
   }
