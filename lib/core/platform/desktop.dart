@@ -201,13 +201,21 @@ class DesktopPrefsNotifier extends Notifier<DesktopPrefs> {
 final desktopPrefsProvider = NotifierProvider<DesktopPrefsNotifier, DesktopPrefs>(DesktopPrefsNotifier.new);
 
 /// Wählbare systemweite Kürzel ('' = aus). Format: Modifikatoren + Taste.
-const kGlobalHotkeys = ['', 'ctrl+alt+KeyP', 'ctrl+alt+Space', 'alt+shift+KeyP', 'ctrl+shift+Space'];
+List<String> get kGlobalHotkeys => [
+      '',
+      'ctrl+alt+KeyP',
+      if (Platform.isMacOS) 'meta+alt+KeyP',
+      'ctrl+alt+Space',
+      'alt+shift+KeyP',
+      'ctrl+shift+Space',
+    ];
 
 String hotkeyLabel(String v) {
   if (v.isEmpty) return '–';
   final mac = Platform.isMacOS;
   return v.split('+').map((p) => switch (p) {
         'ctrl' => mac ? '⌃' : 'Strg+',
+        'meta' => '⌘',
         'alt' => mac ? '⌥' : 'Alt+',
         'shift' => mac ? '⇧' : 'Shift+',
         'Space' => mac ? 'Space' : 'Leertaste',
@@ -231,6 +239,7 @@ HotKey? _parseHotkey(String v) {
       for (final m in parts.take(parts.length - 1))
         switch (m) {
           'ctrl' => HotKeyModifier.control,
+          'meta' => HotKeyModifier.meta,
           'alt' => HotKeyModifier.alt,
           _ => HotKeyModifier.shift,
         },

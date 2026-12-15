@@ -479,23 +479,23 @@ void main() {
     await withMod(tester, LogicalKeyboardKey.comma);
     await settle(tester, 1000);
     await snap(tester, '13_settings');
-    // Desktop-Funktionen
-    await tester.scrollUntilVisible(find.text('Ordner überwachen'), 200,
-        scrollable: find.descendant(of: find.byType(Dialog), matching: find.byType(Scrollable)).first);
-    await settle(tester, 400);
-    expect(find.text('Ordner überwachen'), findsOneWidget);
-    await snap(tester, '51_desktop_settings');
-    // Eigenes Profil
-    await tester.scrollUntilVisible(find.text('Profil bearbeiten …'), -200,
-        scrollable: find.descendant(of: find.byType(Dialog), matching: find.byType(Scrollable)).first);
-    await settle(tester, 300);
+    Future<void> settingsPage(String label) async {
+      await tester.tap(find.descendant(of: find.byType(Dialog), matching: find.text(label)).first);
+      await settle(tester, 600);
+    }
+    // Eigenes Profil (Seite „Verbindung“)
     await tester.tap(find.text('Profil bearbeiten …'));
     await settle(tester, 1500);
     expect(find.text('michael@example.org'), findsOneWidget);
     await snap(tester, '52_profile');
     await tester.tap(find.widgetWithText(FilledButton, 'Speichern'));
     await settle(tester, 1500);
+    // Desktop-Funktionen
+    await settingsPage('Desktop-Funktionen');
+    expect(find.text('Ordner überwachen'), findsOneWidget);
+    await snap(tester, '51_desktop_settings');
     // Designfarbe wie Weboberfläche (Mock: Blau), Logo-Schalter sichtbar
+    await settingsPage('Erscheinungsbild');
     await tester.ensureVisible(find.text('Wie Weboberfläche'));
     await settle(tester, 300);
     await tester.tap(find.text('Wie Weboberfläche'));
@@ -512,6 +512,7 @@ void main() {
     await tester.tap(find.text('Standard').last);
     await settle(tester, 800);
     // Kürzel anpassen: „Aus Posteingang“ auf D legen, dann alles zurück
+    await settingsPage('Tastenkürzel');
     final scEntry = find.descendant(of: find.byType(Dialog), matching: find.text('Aus Posteingang'));
     await tester.ensureVisible(scEntry);
     await settle(tester, 400);

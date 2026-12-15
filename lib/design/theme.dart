@@ -188,7 +188,7 @@ ThemeData buildTheme(Brightness brightness, {Color? seed}) {
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(8),
-        borderSide: BorderSide(color: scheme.primary, width: 1.5),
+        borderSide: BorderSide(color: accentText, width: 1.5),
       ),
     ),
     filledButtonTheme: FilledButtonThemeData(
@@ -199,6 +199,9 @@ ThemeData buildTheme(Brightness brightness, {Color? seed}) {
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
+        // Schrift in der lesbaren Akzentvariante – bei dunklen Designfarben
+        // (z. B. Marineblau vom Server) sonst unlesbar im Dark Mode.
+        foregroundColor: accentText,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
         side: BorderSide(color: surfaces.hairline),
       ),
@@ -210,6 +213,14 @@ ThemeData buildTheme(Brightness brightness, {Color? seed}) {
       ),
     ),
     tabBarTheme: TabBarThemeData(labelColor: accentText, indicatorColor: accentText),
+    elevatedButtonTheme: ElevatedButtonThemeData(
+      style: ElevatedButton.styleFrom(foregroundColor: accentText),
+    ),
+    textSelectionTheme: TextSelectionThemeData(
+      cursorColor: accentText,
+      selectionColor: accentText.withValues(alpha: 0.3),
+      selectionHandleColor: accentText,
+    ),
     dialogTheme: DialogThemeData(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       backgroundColor: dark ? const Color(0xFF242826) : Colors.white,

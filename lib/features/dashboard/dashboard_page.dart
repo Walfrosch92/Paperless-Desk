@@ -214,6 +214,7 @@ class _StatsBlock extends ConsumerWidget {
     final scheme = Theme.of(context).colorScheme;
     final sidebar = ref.read(sidebarProvider.notifier);
 
+    var tileWidth = 190.0;
     Widget tile(
       IconData icon,
       String label,
@@ -221,7 +222,7 @@ class _StatsBlock extends ConsumerWidget {
       VoidCallback? onTap,
       bool accent = false,
     }) => SizedBox(
-      width: 190,
+      width: tileWidth,
       child: _Card(
         padding: EdgeInsets.zero,
         child: InkWell(
@@ -273,7 +274,14 @@ class _StatsBlock extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Wrap(
+        LayoutBuilder(builder: (context, c) {
+          // Kacheln gleichmäßig auf die Zeilen verteilen (keine halbleere letzte Zeile).
+          final n = st.currentAsn != null ? 8 : 7;
+          final fit = ((c.maxWidth + 12) / (170 + 12)).floor().clamp(1, n);
+          final rows = (n / fit).ceil();
+          final cols = (n / rows).ceil();
+          tileWidth = ((c.maxWidth - (cols - 1) * 12) / cols).floorToDouble();
+          return Wrap(
           spacing: 12,
           runSpacing: 12,
           children: [
@@ -326,7 +334,8 @@ class _StatsBlock extends ConsumerWidget {
                 _n(context, st.currentAsn! + 1),
               ),
           ],
-        ),
+        );
+        }),
         if (st.fileTypes.isNotEmpty) ...[
           const SizedBox(height: 16),
           _FileTypes(st.fileTypes),

@@ -102,10 +102,16 @@ class _SidebarState extends ConsumerState<Sidebar> {
                 ),
               ),
               const SizedBox(width: 6),
-              IconButton.outlined(
-                tooltip: s.scan,
-                onPressed: () => scanAndUpload(context, ref),
-                icon: const Icon(Icons.document_scanner_outlined, size: 18),
+              Tooltip(
+                message: s.scan,
+                child: FilledButton.tonal(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(44, 40),
+                    padding: EdgeInsets.zero,
+                  ),
+                  onPressed: () => scanAndUpload(context, ref),
+                  child: const Icon(Icons.document_scanner_outlined, size: 18),
+                ),
               ),
             ]),
           ),

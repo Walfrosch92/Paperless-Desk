@@ -29,6 +29,7 @@ class _SettingsDialog extends ConsumerStatefulWidget {
 class _SettingsDialogState extends ConsumerState<_SettingsDialog> {
   String _version = '';
   bool _checking = false;
+  int _page = 0;
 
   @override
   void initState() {
@@ -72,8 +73,8 @@ class _SettingsDialogState extends ConsumerState<_SettingsDialog> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.only(top: 18, bottom: 8),
-          child: Text(title.toUpperCase(), style: t.labelSmall),
+          padding: const EdgeInsets.only(top: 4, bottom: 14),
+          child: Text(title, style: t.titleLarge),
         ),
         Container(
           decoration: BoxDecoration(
@@ -114,30 +115,7 @@ class _SettingsDialogState extends ConsumerState<_SettingsDialog> {
       ),
     );
 
-    return Dialog(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 560, maxHeight: 680),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 20, 12, 0),
-              child: Row(
-                children: [
-                  Text(s.settings, style: t.titleLarge),
-                  const Spacer(),
-                  IconButton(
-                    onPressed: () => Navigator.pop(context),
-                    icon: const Icon(Icons.close),
-                  ),
-                ],
-              ),
-            ),
-            Flexible(
-              child: ListView(
-                shrinkWrap: true,
-                padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-                children: [
+    final pages = <Widget>[
                   section(s.connection, [
                     row(s.serverAddress, const SizedBox(), sub: client.baseUrl),
                     row(
@@ -331,10 +309,108 @@ class _SettingsDialogState extends ConsumerState<_SettingsDialog> {
                       ),
                     ),
                   ]),
+    ];
+    final nav = <(IconData, String)>[
+      (Icons.link, s.connection),
+      (Icons.palette_outlined, s.appearance),
+      (Icons.system_update_alt, s.updates),
+      (Icons.desktop_mac_outlined, s.desktopFeatures),
+      (Icons.keyboard_outlined, s.shortcuts),
+      (Icons.info_outline, s.about),
+    ];
+
+    return Dialog(
+      clipBehavior: Clip.antiAlias,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 860, maxHeight: 640),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Menü links – jede Rubrik eine eigene Seite.
+            Container(
+              width: 220,
+              color: surfaces.sidebar,
+              padding: const EdgeInsets.fromLTRB(10, 20, 10, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 14),
+                    child: Text(s.settings, style: t.titleLarge),
+                  ),
+                  for (var i = 0; i < nav.length; i++)
+                    _NavEntry(
+                      icon: nav[i].$1,
+                      label: nav[i].$2,
+                      selected: _page == i,
+                      onTap: () => setState(() => _page = i),
+                    ),
+                ],
+              ),
+            ),
+            VerticalDivider(width: 1, color: surfaces.hairline),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(0, 8, 8, 0),
+                      child: IconButton(
+                        tooltip: s.close,
+                        onPressed: () => Navigator.pop(context),
+                        icon: const Icon(Icons.close),
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: ListView(
+                      key: ValueKey(_page),
+                      padding: const EdgeInsets.fromLTRB(28, 0, 28, 28),
+                      children: [pages[_page]],
+                    ),
+                  ),
                 ],
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _NavEntry extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  const _NavEntry({required this.icon, required this.label, required this.selected, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final fg = selected ? scheme.onSecondaryContainer : scheme.onSurface;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 2),
+      child: Material(
+        color: selected ? scheme.secondaryContainer : Colors.transparent,
+        borderRadius: BorderRadius.circular(kRadius),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(kRadius),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+            child: Row(children: [
+              Icon(icon, size: 18, color: fg),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(label,
+                    style: TextStyle(fontSize: 13.5, color: fg, fontWeight: selected ? FontWeight.w600 : FontWeight.w400)),
+              ),
+            ]),
+          ),
         ),
       ),
     );

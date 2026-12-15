@@ -35,6 +35,7 @@ concurrency:
 
 env:
   FLUTTER_CHANNEL: stable
+  APPLE_TEAM_ID: 'Q84VVPH7B3'
 
 jobs:
   version:
@@ -95,22 +96,34 @@ jobs:
           retention-days: 7
 
   macos:
+    # Eigener Mac (selbst gehosteter Runner „paperless-mac“, wie bei Mealie Recipes):
+    # Signieren mit dem „Developer ID Application“-Zertifikat im Schlüsselbund
+    # und Notarisieren mit dem Profil „mealie-notary“ – keine Secrets im Repo.
     needs: [version, pruefen]
-    runs-on: macos-latest
-    timeout-minutes: 40
+    runs-on: [self-hosted, paperless-mac]
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-      - name: Neuestes Xcode wählen (App-Symbol hell/dunkel braucht Xcode 26+)
-        run: |
-          X="$(ls -d /Applications/Xcode_*.app 2>/dev/null | grep -vi beta | sort -V | tail -1)"
-          if [ -n "$X" ]; then sudo xcode-select -s "$X"; fi
-          xcodebuild -version
-      - uses: subosito/flutter-action@v2
         with:
-          channel: ${{ env.FLUTTER_CHANNEL }}
-          cache: true
-      - name: App und DMG bauen
-        run: macos/make_dmg.sh ${{ needs.version.outputs.version }}
+          persist-credentials: false
+          clean: true
+      - name: Signier-Zertifikat im Schlüsselbund finden
+        run: |
+          ID="$(security find-identity -v -p codesigning | grep "Developer ID Application" | grep "($APPLE_TEAM_ID)" | head -1 | awk '{print $2}')"
+          if [ -z "$ID" ]; then echo "::error::Kein „Developer ID Application ($APPLE_TEAM_ID)“-Zertifikat im Schlüsselbund des Macs"; exit 1; fi
+          echo "MAC_SIGN_IDENTITY=$ID" >> "$GITHUB_ENV"
+          echo "MAC_NOTARY_PROFILE=mealie-notary" >> "$GITHUB_ENV"
+      - name: App und DMG bauen, signieren, notarisieren
+        run: |
+          flutter pub get
+          bash macos/make_dmg.sh ${{ needs.version.outputs.version }}
+      - name: DMG prüfen
+        run: |
+          f="build/dmg/PaperlessDesk.dmg"
+          test -f "$f" || { echo "::error::$f fehlt"; exit 1; }
+          xcrun stapler validate "$f"
+          # ohne -v: sonst steht der Zertifikatsname im Log
+          spctl -a -t open --context context:primary-signature "$f"
       - uses: actions/upload-artifact@v4
         with:
           name: macos

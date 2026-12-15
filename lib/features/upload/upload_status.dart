@@ -41,8 +41,9 @@ class UploadStatusTile extends ConsumerWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
       child: Material(
+        // Dezent getönt statt Signalrot – auch im dunklen Modus.
         color: failed > 0 && active.isEmpty
-            ? scheme.errorContainer
+            ? Color.alphaBlend(scheme.error.withValues(alpha: 0.14), surfaces.sidebar)
             : scheme.primaryContainer.withValues(alpha: 0.5),
         borderRadius: BorderRadius.circular(kRadius),
         child: InkWell(
