@@ -26,5 +26,4 @@ for s, b in zip(sizes, data):
     off += len(b)
 open(out, "wb").write(head + entries + b"".join(data))
 PY
-cp tool/icon/icon_windows.png windows/installer/icon_256.png 2>/dev/null || true
 echo "Symbole aktualisiert."

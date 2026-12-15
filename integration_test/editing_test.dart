@@ -1,6 +1,6 @@
 // Gezielter Test: Inhalt bearbeiten + lesbare Akzentfarbe (Server-Farbe, dunkel).
 //   python3 tool/mock_paperless/server.py 8765 &
-//   flutter test integration_test/content_edit_test.dart -d macos
+//   flutter test integration_test/editing_test.dart -d macos
 import 'dart:io';
 import 'dart:ui' as ui;
 
